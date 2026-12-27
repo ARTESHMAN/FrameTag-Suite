@@ -1,0 +1,44 @@
+# Maintainer: ARTESHMAN <https://github.com/ARTESHMAN/FrameTag-Suite>
+pkgname=frametag-suite
+pkgver=2.1.0
+pkgrel=1
+pkgdesc="High-performance desktop suite for video annotation, multi-object tracking (ByteTrack/CSRT), and CV dataset curation"
+arch=('x86_64')
+url="https://github.com/ARTESHMAN/FrameTag-Suite"
+license=('MIT')
+depends=(
+  'python'
+  'pyside6'
+  'python-numpy'
+  'python-pillow'
+  'opencv'
+  'libxcb'
+  'xcb-util-cursor'
+  'libxkbcommon-x11'
+)
+optdepends=(
+  'python-pytorch: YOLO AI object detection and batch ByteTrack'
+  'python-torchvision: YOLO AI inference'
+)
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/ARTESHMAN/FrameTag-Suite/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "${srcdir}/FrameTag-Suite-${pkgver}"
+
+  install -dm755 "${pkgdir}/opt/${pkgname}"
+  cp -r app.py assets config core gui utils "${pkgdir}/opt/${pkgname}/"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  cat > "${pkgdir}/usr/bin/${pkgname}" <<'EOF'
+#!/usr/bin/env bash
+cd /opt/frametag-suite
+exec python3 /opt/frametag-suite/app.py "$@"
+EOF
+  chmod 755 "${pkgdir}/usr/bin/${pkgname}"
+
+  install -Dm644 packaging/frametag-suite.desktop \
+    "${pkgdir}/usr/share/applications/${pkgname}.desktop"
+  install -Dm644 assets/icon.png \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/${pkgname}.png"
+}

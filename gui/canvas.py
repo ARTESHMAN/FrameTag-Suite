@@ -196,6 +196,8 @@ class CanvasView(QGraphicsView):
         self._is_panning: bool = False
         self._pan_start: QPointF = QPointF()
         self._current_zoom: float = 1.0
+        self._auto_fit: bool = True
+        self._in_fit_update: bool = False
 
         # Drawing state
         self._is_drawing: bool = False
@@ -214,8 +216,8 @@ class CanvasView(QGraphicsView):
         self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
-        self.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -450,6 +452,9 @@ class CanvasView(QGraphicsView):
         frame_rect = QRectF(0, 0, self._image_width, self._image_height)
         for box in self.get_all_boxes():
             box.set_bounds_limit(frame_rect)
+
+        if self._auto_fit:
+            self.fit_to_view()
 
     def set_frames(self, *args, **kwargs):
         frame_idx = kwargs.get("frame_index", kwargs.get("frame_idx", kwargs.get("index", None)))
@@ -758,22 +763,55 @@ class CanvasView(QGraphicsView):
     # Viewport Zoom & Pan
     # -------------------------------------------------------------------------
     def zoom_in(self):
+        self._auto_fit = False
         self._apply_zoom(self.ZOOM_FACTOR, QPointF(self.viewport().width() / 2, self.viewport().height() / 2))
 
     def zoom_out(self):
+        self._auto_fit = False
         self._apply_zoom(1.0 / self.ZOOM_FACTOR, QPointF(self.viewport().width() / 2, self.viewport().height() / 2))
 
     def fit_to_window(self):
         self.fit_to_view()
 
     def fit_to_view(self):
+        if self._in_fit_update:
+            return
+        self._auto_fit = True
         if self._image_width <= 0 or self._image_height <= 0:
             return
-        self.resetTransform()
-        self.setSceneRect(0, 0, self._image_width, self._image_height)
-        self.fitInView(self._scene_obj.pixmap_item, Qt.AspectRatioMode.KeepAspectRatio)
-        self._current_zoom = self.transform().m11()
-        self.zoom_changed.emit(self._current_zoom)
+
+        vw = max(1, self.viewport().width())
+        vh = max(1, self.viewport().height())
+        if vw <= 10 or vh <= 10:
+            return
+
+        self._in_fit_update = True
+        try:
+            # Compute deterministic fit scale to avoid scrollbar oscillation on maximize/fullscreen
+            old_hpol = self.horizontalScrollBarPolicy()
+            old_vpol = self.verticalScrollBarPolicy()
+            self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+            vw = max(1, self.viewport().width())
+            vh = max(1, self.viewport().height())
+            scale = min(vw / float(self._image_width), vh / float(self._image_height))
+            scale = max(self.ZOOM_MIN, min(self.ZOOM_MAX, scale))
+
+            self.setSceneRect(0, 0, self._image_width, self._image_height)
+            self.resetTransform()
+            self.scale(scale, scale)
+            self.centerOn(self._image_width / 2.0, self._image_height / 2.0)
+
+            self._current_zoom = scale
+            self.setHorizontalScrollBarPolicy(old_hpol)
+            self.setVerticalScrollBarPolicy(old_vpol)
+            self.horizontalScrollBar().setValue(0)
+            self.verticalScrollBar().setValue(0)
+            self.viewport().update()
+            self.zoom_changed.emit(self._current_zoom)
+        finally:
+            self._in_fit_update = False
 
     def fit_in_view(self):
         self.fit_to_view()
@@ -785,8 +823,12 @@ class CanvasView(QGraphicsView):
         self.fit_to_view()
 
     def reset_zoom(self):
+        self._auto_fit = False
         self.resetTransform()
         self._current_zoom = 1.0
+        if self._image_width > 0 and self._image_height > 0:
+            self.centerOn(self._image_width / 2.0, self._image_height / 2.0)
+        self.viewport().update()
         self.zoom_changed.emit(self._current_zoom)
 
     def actual_size(self):
@@ -797,8 +839,18 @@ class CanvasView(QGraphicsView):
 
     def set_zoom(self, zoom: float):
         if self.ZOOM_MIN <= zoom <= self.ZOOM_MAX:
+            self._auto_fit = False
             factor = zoom / self._current_zoom
             self._apply_zoom(factor, QPointF(self.viewport().width() / 2, self.viewport().height() / 2))
+
+    def resizeEvent(self, event):
+        """Re-fits or re-centers the frame cleanly during maximize, fullscreen, and splitter drags."""
+        super().resizeEvent(event)
+        if self._image_width > 0 and self._image_height > 0:
+            if self._auto_fit:
+                self.fit_to_view()
+            else:
+                self.viewport().update()
 
     def get_zoom(self) -> float:
         return self._current_zoom
@@ -827,6 +879,7 @@ class CanvasView(QGraphicsView):
         if not (self.ZOOM_MIN <= new_zoom <= self.ZOOM_MAX):
             return
 
+        self._auto_fit = False
         old_scene_pos = self.mapToScene(anchor_pos.toPoint())
         self.scale(factor, factor)
         new_scene_pos = self.mapToScene(anchor_pos.toPoint())

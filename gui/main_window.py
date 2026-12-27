@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -76,7 +76,7 @@ from utils.yolo_io import import_yolo_txt
 
 logger = logging.getLogger(__name__)
 
-APP_TITLE = "FrameTag Suite v2.0"
+APP_TITLE = "FrameTag Suite v2.1"
 VIDEO_EXTENSIONS = (".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v")
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff")
 
@@ -90,7 +90,9 @@ class FrameTagMainWindow(QMainWindow):
         super().__init__()
         self.resource_root = resource_root or Path(__file__).resolve().parent.parent
         self.setAcceptDrops(True)
-        self.resize(1680, 960)
+        self._was_maximized_before_fs: bool = False
+        self._normal_geometry = None
+        self._apply_initial_window_geometry()
 
         self.settings: Dict[str, Any] = self._load_settings()
 
@@ -211,10 +213,12 @@ class FrameTagMainWindow(QMainWindow):
         root_layout.setSpacing(4)
 
         self.main_splitter = QSplitter(Qt.Horizontal)
+        self.main_splitter.setChildrenCollapsible(False)
         root_layout.addWidget(self.main_splitter)
 
         # Left Column: Canvas, Track Lanes, and Timeline
         left_box = QWidget()
+        left_box.setMinimumWidth(420)
         left_layout = QVBoxLayout(left_box)
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(2)
@@ -240,8 +244,8 @@ class FrameTagMainWindow(QMainWindow):
 
         # Right Column: Sidebar Studio Panels
         self.sidebar_tabs = QTabWidget()
-        self.sidebar_tabs.setMinimumWidth(360)
-        self.sidebar_tabs.setMaximumWidth(480)
+        self.sidebar_tabs.setMinimumWidth(320)
+        self.sidebar_tabs.setMaximumWidth(520)
 
         self.panel_objects = ObjectPanel()
         self.panel_objects.set_manager(self.annotation_manager)
@@ -262,7 +266,10 @@ class FrameTagMainWindow(QMainWindow):
         self.sidebar_tabs.addTab(self.panel_models, "AI & Tracker")
 
         self.main_splitter.addWidget(self.sidebar_tabs)
-        self.main_splitter.setSizes([1260, 400])
+        # Always give extra space from maximize/fullscreen to the video canvas, not the sidebar
+        self.main_splitter.setStretchFactor(0, 1)
+        self.main_splitter.setStretchFactor(1, 0)
+        self.main_splitter.setSizes([max(640, self.width() - 390), 380])
 
         # Status Bar Badges
         self.status_bar = QStatusBar()
@@ -345,7 +352,13 @@ class FrameTagMainWindow(QMainWindow):
 
         self.act_lanes = m_view.addAction("Show Track Activity Lanes")
         self.act_lanes.setCheckable(True)
-        self.act_lanes.toggled.connect(self.track_lanes.setVisible)
+        self.act_lanes.toggled.connect(self._on_toggle_lanes)
+        m_view.addSeparator()
+        self.act_fullscreen = m_view.addAction("Toggle Fullscreen")
+        self.act_fullscreen.setCheckable(True)
+        self.act_fullscreen.setShortcut(QKeySequence("F11"))
+        self.act_fullscreen.setShortcutContext(Qt.WindowShortcut)
+        self.act_fullscreen.triggered.connect(self.toggle_fullscreen)
 
         # Annotation Menu
         m_ann = mb.addMenu("Annotation")
@@ -432,6 +445,8 @@ class FrameTagMainWindow(QMainWindow):
         tb.addAction("Fit", self.canvas.fit_to_window).setToolTip("Fit Canvas to Window (Shift+F)")
         tb.addAction("1:1", self.canvas.zoom_100).setToolTip("Native 100% Scale (1)")
         tb.addAction("Lanes", lambda: self.act_lanes.toggle()).setToolTip("Toggle Track Activity Lanes")
+        self.act_fullscreen.setToolTip("Toggle Fullscreen (F11)")
+        tb.addAction(self.act_fullscreen)
         tb.addSeparator()
         tb.addAction("Auto-Tag", self.auto_tag_current_frame).setToolTip("Run YOLO on current frame (Ctrl+F)")
         tb.addAction("QA Audit", self.open_qa_dialog).setToolTip("Run Dataset Quality Audit (Ctrl+T)")
@@ -457,6 +472,7 @@ class FrameTagMainWindow(QMainWindow):
             ("Alt+Left", self.jump_prev_keyframe),
             ("Home", lambda: self.seek_frame(0)),
             ("End", lambda: self.seek_frame(max(0, self.video_provider.total_frames - 1))),
+            ("Escape", self._on_escape_pressed),
         ]
         for key, slot in shortcuts:
             act = QAction(self)
@@ -1400,6 +1416,69 @@ class FrameTagMainWindow(QMainWindow):
             updated.outside = outside
             self.history_manager.execute(UpdateAnnotationCommand(updated, description=f"Set outside={outside} #{track_id}"))
             self.redraw_annotations()
+
+    def _apply_initial_window_geometry(self) -> None:
+        """Fits initial window cleanly inside the active monitor's available area."""
+        self.setMinimumSize(820, 560)
+        screen = QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            w = min(1440, max(820, int(avail.width() * 0.90)))
+            h = min(880, max(560, int(avail.height() * 0.88)))
+            self.resize(w, h)
+            x = avail.x() + (avail.width() - w) // 2
+            y = avail.y() + (avail.height() - h) // 2
+            self.move(x, y)
+            self._normal_geometry = self.geometry()
+        else:
+            self.resize(1280, 760)
+
+    def _on_window_geometry_settled(self) -> None:
+        """Re-fits canvas and refreshes timeline/lanes once Qt finishes a state transition."""
+        if self.canvas._auto_fit and self.canvas.image_width > 0:
+            self.canvas.fit_to_view()
+        else:
+            self.canvas.viewport().update()
+        self.timeline.canvas.update()
+        if self.track_lanes.isVisible():
+            self.track_lanes.canvas.update()
+
+    def _on_toggle_lanes(self, visible: bool) -> None:
+        self.track_lanes.setVisible(visible)
+        QTimer.singleShot(30, self._on_window_geometry_settled)
+
+    def toggle_fullscreen(self) -> None:
+        """Toggles fullscreen while preserving exact pre-fullscreen maximized/normal geometry."""
+        if self.isFullScreen():
+            if self._was_maximized_before_fs:
+                self.showMaximized()
+            else:
+                self.showNormal()
+                if self._normal_geometry is not None:
+                    self.setGeometry(self._normal_geometry)
+        else:
+            self._was_maximized_before_fs = self.isMaximized()
+            if not self._was_maximized_before_fs:
+                self._normal_geometry = self.geometry()
+            self.showFullScreen()
+        QTimer.singleShot(60, self._on_window_geometry_settled)
+
+    def _on_escape_pressed(self) -> None:
+        if self.isFullScreen():
+            self.toggle_fullscreen()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            if hasattr(self, "act_fullscreen"):
+                self.act_fullscreen.blockSignals(True)
+                self.act_fullscreen.setChecked(self.isFullScreen())
+                self.act_fullscreen.blockSignals(False)
+            QTimer.singleShot(60, self._on_window_geometry_settled)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        QTimer.singleShot(40, self._on_window_geometry_settled)
 
     def closeEvent(self, event) -> None:
         if self.history_manager.is_dirty and self.track_manager.tracks:

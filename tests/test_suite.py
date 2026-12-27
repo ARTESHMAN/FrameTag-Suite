@@ -345,10 +345,14 @@ def test_all_exporters_importers_and_video_utils(tmp_path):
 # Offscreen GUI Smoke Test
 # ------------------------------------------------------------------
 
-def test_gui_canvas_bgr_and_mainwindow_smoke(monkeypatch):
+def test_gui_canvas_bgr_and_mainwindow_smoke(monkeypatch, tmp_path):
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
     from gui.canvas import CanvasView, OnionSkinMode
+
+    # Isolate tests from user's real recovery snapshots
+    monkeypatch.setattr(ProjectManager, "RECOVERY_DIR", str(tmp_path / "rec"))
+    monkeypatch.setattr(ProjectManager, "LEGACY_RECOVERY_DIR", str(tmp_path / "legacy_rec"))
 
     app = QApplication.instance() or QApplication([])
 
@@ -370,6 +374,36 @@ def test_gui_canvas_bgr_and_mainwindow_smoke(monkeypatch):
     win = FrameTagMainWindow()
     assert "FrameTag Suite" in win.windowTitle()
     assert hasattr(win.panel_classes, "class_selected")
+    assert hasattr(win, "act_fullscreen")
+
+    # Verify canvas auto-fit smoothly tracks maximize/fullscreen/unmaximize resizes
+    canvas.show()
+    canvas.resize(640, 480)
+    app.processEvents()
+    canvas.set_frame(np.zeros((720, 1280, 3), dtype=np.uint8))
+    canvas.fit_to_view()
+    zoom_small = canvas.current_zoom
+    canvas.resize(1280, 720)
+    app.processEvents()
+    zoom_large = canvas.current_zoom
+    assert zoom_large > zoom_small
+    canvas.resize(640, 480)
+    app.processEvents()
+    assert pytest.approx(canvas.current_zoom, rel=0.05) == zoom_small
+
+    # Manual zoom disables auto-fit until fit_to_view() is called again
+    canvas.zoom_in()
+    assert canvas._auto_fit is False
+    canvas.fit_to_view()
+    assert canvas._auto_fit is True
+
+    # Verify fullscreen toggle method runs cleanly without error
+    win.toggle_fullscreen()
+    app.processEvents()
+    win.toggle_fullscreen()
+    app.processEvents()
+
+    canvas.close()
     win.project_manager.stop_autosave_daemon()
     win.close()
     app.processEvents()

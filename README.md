@@ -55,21 +55,44 @@
 
 ---
 
-## Windows Standalone Executable (`.exe`)
+## Downloads & Packages (Windows, Debian/Ubuntu, Arch Linux)
 
-Download the latest prebuilt **`FrameTag-Suite.exe`** from the **[GitHub Releases](https://github.com/ARTESHMAN/FrameTag-Suite/releases)** page and run it directly — no Python installation required.
+Grab prebuilt packages directly from **[GitHub Releases](https://github.com/ARTESHMAN/FrameTag-Suite/releases)**:
 
-> **Note:** The standalone `.exe` bundles PySide6, OpenCV Contrib (with CSRT tracking), NumPy, and all exporters/importers for fast startup and compact size. To enable **YOLO `.pt` GPU/CPU inference**, run from source with `torch`, `torchvision`, and `ultralytics` installed.
-
-### Building the Windows `.exe` Locally
+### Windows (`.exe`)
+Download **`FrameTag-Suite.exe`** and run directly — no Python installation required.
 
 ```powershell
+# Or build locally:
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
 ```
 
-The standalone binary will be created at `dist\FrameTag-Suite.exe`.
+### Debian / Ubuntu (`.deb`)
+Download **`frametag-suite_<version>_amd64.deb`** and install via `apt`:
+
+```bash
+sudo apt install ./frametag-suite_*_amd64.deb
+frametag-suite
+```
+
+### Arch Linux / Manjaro / EndeavourOS (`.pkg.tar.zst` & `PKGBUILD`)
+Download **`frametag-suite-<version>-1-x86_64.pkg.tar.zst`** and install via `pacman`:
+
+```bash
+sudo pacman -U ./frametag-suite-*-x86_64.pkg.tar.zst
+frametag-suite
+```
+
+Or build from the included `PKGBUILD`:
+
+```bash
+cd packaging/arch
+makepkg -si
+```
+
+> **Note:** Prebuilt binaries bundle PySide6, OpenCV Contrib (with CSRT tracking), NumPy, and all exporters/importers for fast startup and compact size. To enable **YOLO `.pt` GPU/CPU inference**, run from source with `torch`, `torchvision`, and `ultralytics` installed.
 
 ---
 

@@ -60,7 +60,7 @@ def main() -> None:
     app = QApplication(sys.argv)
     app.setApplicationName("FrameTag Suite")
     app.setOrganizationName("FrameTag")
-    app.setApplicationVersion("2.0.0")
+    app.setApplicationVersion("2.1.0")
     app.setStyle("Fusion")
 
     root = get_resource_root()

@@ -283,6 +283,10 @@ class TimelineCanvas(QWidget):
                 return s
         return max(10000, int(raw_step))
 
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.update()
+
     # --------------------------------------------------------------------------
     # Mouse Events (Scrubbing, Clicking)
     # --------------------------------------------------------------------------

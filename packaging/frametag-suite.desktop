@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=FrameTag Suite
+GenericName=Video Annotation & Tracking Studio
+Comment=Desktop workstation for video annotation, multi-object tracking (ByteTrack/CSRT), and CV dataset curation
+Exec=/usr/bin/frametag-suite %f
+Icon=frametag-suite
+Terminal=false
+Type=Application
+Categories=Graphics;Science;AudioVideo;Development;
+MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/webm;
+StartupWMClass=FrameTag Suite
+Keywords=annotation;yolo;tracking;bytetrack;computer-vision;dataset;labeling;
