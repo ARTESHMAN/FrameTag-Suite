@@ -1,7 +1,15 @@
-# requirements.txt
+# Core Workstation Dependencies
 PySide6>=6.5.0
 opencv-contrib-python>=4.8.0
+numpy>=1.24.0
+Pillow>=10.0.0
+
+# Optional AI Inference (YOLO Auto-Tagging & Batch ByteTrack)
+# Install GPU PyTorch from https://pytorch.org/get-started/locally/ for CUDA acceleration.
 ultralytics>=8.0.0
 torch>=2.0.0
 torchvision>=0.15.0
-numpy>=1.24.0
+
+# Dev / Testing / Packaging
+pytest>=7.0.0
+pyinstaller>=6.0.0

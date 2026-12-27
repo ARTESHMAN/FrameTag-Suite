@@ -95,6 +95,13 @@ class TrackManager:
     def get_all_tracks(self) -> List[Track]:
         return sorted(self.tracks.values(), key=lambda t: t.track_id)
 
+    def register_track(self, track: Track) -> Track:
+        """Registers an existing Track object (used by undo/redo rollback)."""
+        self.tracks[track.track_id] = track
+        if track.track_id >= self._next_id:
+            self._next_id = track.track_id + 1
+        return track
+
     def remove_track(self, track_id: int, force: bool = False) -> Track:
         track = self.get_track_or_raise(track_id)
         if track.locked and not force:
@@ -220,7 +227,9 @@ class TrackManager:
     def load_dict(self, data: Dict[str, Any], clear_existing: bool = True) -> None:
         if clear_existing:
             self.clear()
-        self._next_id = int(data.get("next_id", 1))
+        self._next_id = max(1, int(data.get("next_id", 1)))
         for tid_str, t_dict in data.get("tracks", {}).items():
             t = Track.from_dict(t_dict)
             self.tracks[t.track_id] = t
+            if t.track_id >= self._next_id:
+                self._next_id = t.track_id + 1

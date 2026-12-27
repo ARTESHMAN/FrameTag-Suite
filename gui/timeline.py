@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
 
 from core.annotation_manager import AnnotationManager
 from core.annotation_models import AnnotationSource
+from utils.timecode import format_timecode
 
 
 class TimelineScale(float, Enum):
@@ -335,6 +336,7 @@ class TimelineWidget(QWidget):
     jump_delta_requested = Signal(int)
     prev_keyframe_requested = Signal()
     next_keyframe_requested = Signal()
+    zoom_state_changed = Signal(float, float)  # zoom_factor, scroll_offset_ratio
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
@@ -461,7 +463,13 @@ class TimelineWidget(QWidget):
         self.canvas.set_zoom(zoom)
         is_zoomed = zoom > 1.01
         self.scrollbar.setVisible(is_zoomed)
+        scales = [1.0, 2.0, 4.0, 8.0, 16.0]
+        nearest_idx = min(range(len(scales)), key=lambda i: abs(scales[i] - zoom))
+        self.combo_zoom.blockSignals(True)
+        self.combo_zoom.setCurrentIndex(nearest_idx)
+        self.combo_zoom.blockSignals(False)
         self.canvas.update()
+        self.zoom_state_changed.emit(self.canvas.zoom_factor, self.canvas.scroll_offset_ratio)
 
     def _on_canvas_seek(self, frame_idx: int) -> None:
         self.set_frame(frame_idx)
@@ -470,6 +478,7 @@ class TimelineWidget(QWidget):
     def _on_scroll_changed(self, value: int) -> None:
         ratio = value / float(self.scrollbar.maximum()) if self.scrollbar.maximum() > 0 else 0.0
         self.canvas.set_scroll_ratio(ratio)
+        self.zoom_state_changed.emit(self.canvas.zoom_factor, ratio)
 
     def _on_zoom_combo_changed(self, index: int) -> None:
         scales = [1.0, 2.0, 4.0, 8.0, 16.0]
@@ -477,21 +486,8 @@ class TimelineWidget(QWidget):
 
     def _update_readouts(self, frame_idx: int) -> None:
         fps = self.fps
-        cur_sec = frame_idx / fps
-        tot_sec = self.total_frames / fps
-
-        c_h = int(cur_sec // 3600)
-        c_m = int((cur_sec % 3600) // 60)
-        c_s = int(cur_sec % 60)
-        c_f = int(frame_idx % int(fps))
-
-        t_h = int(tot_sec // 3600)
-        t_m = int((tot_sec % 3600) // 60)
-        t_s = int(tot_sec % 60)
-        t_f = int(self.total_frames % int(fps))
-
-        cur_str = f"{c_h:02d}:{c_m:02d}:{c_s:02d}:{c_f:02d}"
-        tot_str = f"{t_h:02d}:{t_m:02d}:{t_s:02d}:{t_f:02d}"
+        cur_str = format_timecode(frame_idx, fps)
+        tot_str = format_timecode(max(0, self.total_frames - 1), fps)
 
         self.lbl_timecode.setText(f"{cur_str} / {tot_str}")
         self.lbl_frames.setText(f"Frame: {frame_idx:,} / {max(0, self.total_frames - 1):,} ({fps:.2f} FPS)")

@@ -7,6 +7,7 @@ Supports direct Left-Click bounding box creation that persists on screen.
 from enum import Enum, auto
 from dataclasses import dataclass
 from typing import Optional, List, Union, Dict, Tuple, Any
+import cv2
 import numpy as np
 
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal, Slot
@@ -401,15 +402,38 @@ class CanvasView(QGraphicsView):
     # -------------------------------------------------------------------------
     # Frame Management
     # -------------------------------------------------------------------------
-    def set_frame(self, frame: Union[QPixmap, QImage, np.ndarray]):
+    @staticmethod
+    def _ndarray_to_qimage(frame: np.ndarray, is_bgr: bool = True) -> QImage:
+        """Converts a NumPy image (OpenCV BGR or grayscale) cleanly into QImage."""
+        if frame.ndim == 3:
+            if frame.shape[2] == 4:
+                rgba = cv2.cvtColor(frame, cv2.COLOR_BGRA2RGBA) if is_bgr else frame
+                rgba = np.ascontiguousarray(rgba)
+                h, w, ch = rgba.shape
+                return QImage(rgba.data, w, h, ch * w, QImage.Format.Format_RGBA8888).copy()
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB) if is_bgr else frame
+            rgb = np.ascontiguousarray(rgb)
+            h, w, ch = rgb.shape
+            return QImage(rgb.data, w, h, ch * w, QImage.Format.Format_RGB888).copy()
+        gray = np.ascontiguousarray(frame)
+        h, w = gray.shape
+        return QImage(gray.data, w, h, w, QImage.Format.Format_Grayscale8).copy()
+
+    @classmethod
+    def _to_pixmap(cls, frame: Optional[Union[QPixmap, QImage, np.ndarray]]) -> Optional[QPixmap]:
+        if frame is None:
+            return None
+        if isinstance(frame, QPixmap):
+            return None if frame.isNull() else frame
+        if isinstance(frame, QImage):
+            return None if frame.isNull() else QPixmap.fromImage(frame)
         if isinstance(frame, np.ndarray):
-            if frame.ndim == 3:
-                h, w, ch = frame.shape
-                bytes_per_line = ch * w
-                self._raw_frame_image = QImage(frame.data, w, h, bytes_per_line, QImage.Format.Format_RGB888).copy()
-            else:
-                h, w = frame.shape
-                self._raw_frame_image = QImage(frame.data, w, h, w, QImage.Format.Format_Grayscale8).copy()
+            return QPixmap.fromImage(cls._ndarray_to_qimage(frame, is_bgr=True))
+        return None
+
+    def set_frame(self, frame: Union[QPixmap, QImage, np.ndarray], is_bgr: bool = True):
+        if isinstance(frame, np.ndarray):
+            self._raw_frame_image = self._ndarray_to_qimage(frame, is_bgr=is_bgr)
         elif isinstance(frame, QPixmap):
             self._raw_frame_image = frame.toImage()
         elif isinstance(frame, QImage):
@@ -508,8 +532,8 @@ class CanvasView(QGraphicsView):
     # -------------------------------------------------------------------------
     def set_onion_skin(
         self,
-        prev_frame: Optional[Union[QPixmap, QImage]] = None,
-        next_frame: Optional[Union[QPixmap, QImage]] = None,
+        prev_frame: Optional[Union[QPixmap, QImage, np.ndarray]] = None,
+        next_frame: Optional[Union[QPixmap, QImage, np.ndarray]] = None,
         mode: Optional[OnionSkinMode] = None,
         opacity: Optional[float] = None,
     ):
@@ -520,22 +544,25 @@ class CanvasView(QGraphicsView):
 
         self._scene_obj.onion_prev_item.setOpacity(self._onion_opacity)
         self._scene_obj.onion_next_item.setOpacity(self._onion_opacity)
+        # Render onion layers slightly above opaque main frame only when visible
+        self._scene_obj.onion_prev_item.setZValue(4)
+        self._scene_obj.onion_next_item.setZValue(5)
 
         show_prev = self._onion_mode in (OnionSkinMode.PREVIOUS, OnionSkinMode.PREV, OnionSkinMode.BOTH)
         show_next = self._onion_mode in (OnionSkinMode.NEXT, OnionSkinMode.BOTH)
 
-        if show_prev and prev_frame is not None:
-            pix = prev_frame if isinstance(prev_frame, QPixmap) else QPixmap.fromImage(prev_frame)
-            self._scene_obj.onion_prev_item.setPixmap(pix)
+        prev_pix = self._to_pixmap(prev_frame) if show_prev else None
+        if prev_pix is not None:
+            self._scene_obj.onion_prev_item.setPixmap(prev_pix)
             self._scene_obj.onion_prev_item.show()
-        elif not show_prev:
+        else:
             self._scene_obj.onion_prev_item.hide()
 
-        if show_next and next_frame is not None:
-            pix = next_frame if isinstance(next_frame, QPixmap) else QPixmap.fromImage(next_frame)
-            self._scene_obj.onion_next_item.setPixmap(pix)
+        next_pix = self._to_pixmap(next_frame) if show_next else None
+        if next_pix is not None:
+            self._scene_obj.onion_next_item.setPixmap(next_pix)
             self._scene_obj.onion_next_item.show()
-        elif not show_next:
+        else:
             self._scene_obj.onion_next_item.hide()
 
     def set_onion_skin_mode(self, mode: Union[OnionSkinMode, str, int]):
@@ -860,10 +887,18 @@ class CanvasView(QGraphicsView):
             super().mousePressEvent(event)
             return
 
-        # Left-Click anywhere else starts drawing a new bounding box
-        if event.button() == Qt.MouseButton.LeftButton:
+        # Left or Right-Click drag starts drawing a new bounding box (unless in SELECT on empty space)
+        if event.button() == Qt.MouseButton.LeftButton or event.button() == Qt.MouseButton.RightButton:
+            if self._mode == CanvasMode.SELECT and event.button() == Qt.MouseButton.LeftButton:
+                super().mousePressEvent(event)
+                return
             self._is_drawing = True
             self._draw_start_point = scene_pos
+            if self._image_width > 0 and self._image_height > 0:
+                self._draw_start_point = QPointF(
+                    max(0.0, min(scene_pos.x(), float(self._image_width))),
+                    max(0.0, min(scene_pos.y(), float(self._image_height))),
+                )
             self._rubber_band.setRect(QRectF(self._draw_start_point, self._draw_start_point))
             self._rubber_band.show()
             event.accept()
@@ -903,17 +938,21 @@ class CanvasView(QGraphicsView):
     def mouseReleaseEvent(self, event: QMouseEvent):
         if self._is_panning and (event.button() in (Qt.MouseButton.MiddleButton, Qt.MouseButton.LeftButton)):
             self._is_panning = False
-            self.setCursor(Qt.CursorShape.OpenHandCursor if self._mode == CanvasMode.PAN else Qt.CursorShape.ArrowCursor)
+            if self._mode == CanvasMode.PAN:
+                self.setCursor(Qt.CursorShape.OpenHandCursor)
+            elif self._mode == CanvasMode.DRAW:
+                self.setCursor(Qt.CursorShape.CrossCursor)
+            else:
+                self.setCursor(Qt.CursorShape.ArrowCursor)
             event.accept()
             return
 
-        if self._is_drawing and event.button() == Qt.MouseButton.LeftButton:
+        if self._is_drawing and event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton):
             self._is_drawing = False
             self._rubber_band.hide()
             created_rect = self._rubber_band.rect().normalized()
 
             if created_rect.width() >= AnnotationBBoxItem.MIN_SIZE and created_rect.height() >= AnnotationBBoxItem.MIN_SIZE:
-                # Emit pure scene coordinates (x, y, w, h)
                 x = float(created_rect.x())
                 y = float(created_rect.y())
                 w = float(created_rect.width())
@@ -926,14 +965,15 @@ class CanvasView(QGraphicsView):
         super().mouseReleaseEvent(event)
 
     # -------------------------------------------------------------------------
-    # Visual Crosshair Overlay
+    # Visual Crosshair & Live Size HUD Overlay
     # -------------------------------------------------------------------------
     def drawForeground(self, painter: QPainter, rect: QRectF):
         super().drawForeground(painter, rect)
 
         if self._show_crosshair and (self._mode == CanvasMode.DRAW or self._is_drawing):
             painter.save()
-            pen = QPen(QColor(255, 255, 255, 120), 1.0, Qt.PenStyle.DashLine)
+            pen = QPen(QColor(255, 255, 255, 110), 1.0, Qt.PenStyle.DashLine)
+            pen.setCosmetic(True)
             painter.setPen(pen)
 
             painter.drawLine(
@@ -946,18 +986,32 @@ class CanvasView(QGraphicsView):
             )
             painter.restore()
 
+        if self._is_drawing and self._rubber_band is not None and self._rubber_band.isVisible():
+            rb = self._rubber_band.rect().normalized()
+            if rb.width() >= 2 and rb.height() >= 2:
+                painter.save()
+                inv = 1.0 / max(0.05, self._current_zoom)
+                font = QFont("Consolas", 9, QFont.Weight.Bold)
+                painter.setFont(font)
+                label = f"{int(rb.width())} × {int(rb.height())} px"
+                painter.translate(rb.topLeft())
+                painter.scale(inv, inv)
+                fm = QFontMetrics(font)
+                tw = fm.horizontalAdvance(label) + 10
+                th = fm.height() + 4
+                badge = QRectF(0, -th - 2, tw, th)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QBrush(QColor(15, 23, 42, 215)))
+                painter.drawRoundedRect(badge, 3, 3)
+                painter.setPen(QPen(QColor(56, 189, 248)))
+                painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, label)
+                painter.restore()
+
     # -------------------------------------------------------------------------
     # Keyboard Navigation
     # -------------------------------------------------------------------------
     def keyPressEvent(self, event: QKeyEvent):
         key = event.key()
-
-        if key == Qt.Key.Key_Space and not event.isAutoRepeat():
-            self._space_pressed = True
-            if self._mode != CanvasMode.PAN:
-                self.setCursor(Qt.CursorShape.OpenHandCursor)
-            event.accept()
-            return
 
         step = 5.0 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1.0
         selected_boxes = self.get_selected_boxes()
@@ -967,11 +1021,15 @@ class CanvasView(QGraphicsView):
             dy = -step if key == Qt.Key.Key_Up else (step if key == Qt.Key.Key_Down else 0.0)
 
             for box in selected_boxes:
+                if box.is_locked:
+                    continue
+                box.last_previous_annotation = box.annotation.copy() if hasattr(box.annotation, "copy") else None
                 new_pos = box.pos() + QPointF(dx, dy)
                 if box._bounds_limit:
                     new_pos.setX(min(max(new_pos.x(), box._bounds_limit.left()), box._bounds_limit.right() - box._rect.width()))
                     new_pos.setY(min(max(new_pos.y(), box._bounds_limit.top()), box._bounds_limit.bottom() - box._rect.height()))
                 box.setPos(new_pos)
+                box._sync_annotation()
                 self._scene_obj.on_box_modified(box)
 
             event.accept()

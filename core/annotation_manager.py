@@ -216,9 +216,13 @@ class AnnotationManager:
         start_frame: int,
         end_frame: int,
         track_id: Optional[int] = None,
+        class_id: Optional[int] = None,
         force: bool = False
     ) -> int:
         with self._lock:
+            if start_frame > end_frame:
+                start_frame, end_frame = end_frame, start_frame
+
             count = 0
             if track_id is not None:
                 purged = self.track_manager.delete_track_interval(track_id, start_frame, end_frame, force=force)
@@ -230,16 +234,31 @@ class AnnotationManager:
                 count = len(purged)
             else:
                 for f in range(start_frame, end_frame + 1):
-                    if f in self._frame_index:
-                        count += len(self._frame_index[f])
-                        for tid in list(self._frame_index[f].keys()):
-                            track = self.track_manager.get_track(tid)
-                            if track and (not track.locked or force):
-                                track.remove_annotation(f)
-                                del self._frame_index[f][tid]
-                        if not self._frame_index[f]:
-                            del self._frame_index[f]
+                    frame_dict = self._frame_index.get(f)
+                    if not frame_dict:
+                        continue
+                    for tid in list(frame_dict.keys()):
+                        track = self.track_manager.get_track(tid)
+                        if not track:
+                            del frame_dict[tid]
+                            continue
+                        if track.locked and not force:
+                            continue
+                        if class_id is not None and track.class_id != class_id:
+                            continue
+                        track.remove_annotation(f)
+                        del frame_dict[tid]
+                        count += 1
+                    if not frame_dict:
+                        del self._frame_index[f]
             return count
+
+    def get_track_counts_by_class(self) -> Dict[int, int]:
+        with self._lock:
+            counts: Dict[int, int] = {}
+            for track in self.track_manager.tracks.values():
+                counts[track.class_id] = counts.get(track.class_id, 0) + 1
+            return counts
 
     def rebuild_frame_index(self) -> None:
         with self._lock:

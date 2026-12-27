@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils.colors import get_contrast_text_rgb, get_track_rgb
+
 try:
     from core.annotation_models import Annotation
 except Exception:
@@ -33,38 +35,8 @@ except Exception:
 
 def get_track_color(track_id: Optional[int]) -> QColor:
     """Generates a distinct, deterministic QColor for a given track ID."""
-    if track_id is None or track_id < 0:
-        return QColor(0, 255, 128)
-
-    palette = [
-        QColor(230, 25, 75),
-        QColor(60, 180, 75),
-        QColor(255, 225, 25),
-        QColor(0, 130, 200),
-        QColor(245, 130, 48),
-        QColor(145, 30, 180),
-        QColor(70, 240, 240),
-        QColor(240, 50, 230),
-        QColor(210, 245, 60),
-        QColor(250, 190, 212),
-        QColor(0, 128, 128),
-        QColor(220, 190, 255),
-        QColor(170, 110, 40),
-        QColor(255, 250, 200),
-        QColor(128, 0, 0),
-        QColor(170, 255, 195),
-        QColor(128, 128, 0),
-        QColor(255, 215, 180),
-        QColor(0, 0, 128),
-        QColor(128, 128, 128),
-    ]
-    if track_id < len(palette):
-        return palette[track_id]
-
-    hue = int((track_id * 137.508) % 360)
-    color = QColor()
-    color.setHsv(hue, 210, 240)
-    return color
+    r, g, b = get_track_rgb(track_id)
+    return QColor(r, g, b)
 
 
 class ResizeHandle(QGraphicsRectItem):
@@ -403,17 +375,20 @@ class AnnotationBBoxItem(QGraphicsItem):
 
         self.color: QColor = color if color is not None else get_track_color(self.track_id)
 
-        # Resize interaction state
+        # Resize & drag interaction state (snapshots taken BEFORE mutation for exact Undo)
         self.active_handle: int = ResizeHandle.NONE
         self._is_resizing: bool = False
         self._drag_start_scene_pos: QPointF = QPointF()
         self._drag_start_pos: QPointF = QPointF()
         self._drag_start_rect: QRectF = QRectF()
+        self._move_start_pos: Optional[QPointF] = None
+        self._pre_edit_annotation: Optional[Any] = None
+        self.last_previous_annotation: Optional[Any] = None
 
         # Display settings
         self.show_label: bool = True
         self.show_track_id: bool = True
-        self.show_confidence: bool = False
+        self.show_confidence: bool = True
         self._font = QFont("Segoe UI", 9, QFont.Weight.Bold)
 
         # Graphic item flags
@@ -675,6 +650,10 @@ class AnnotationBBoxItem(QGraphicsItem):
         self._drag_start_scene_pos = scene_pos
         self._drag_start_pos = self.pos()
         self._drag_start_rect = QRectF(self._rect)
+        if self._annotation is not None and hasattr(self._annotation, "copy"):
+            self._pre_edit_annotation = self._annotation.copy()
+        else:
+            self._pre_edit_annotation = None
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
 
     def update_resize(self, scene_pos: QPointF):
@@ -721,19 +700,24 @@ class AnnotationBBoxItem(QGraphicsItem):
         self._sync_annotation()
         self.update()
 
-        if self.scene() and hasattr(self.scene(), "on_box_modified"):
-            self.scene().on_box_modified(self)
-
     def finish_resize(self):
         self._is_resizing = False
         self.active_handle = ResizeHandle.NONE
         if not self.is_locked:
             self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
         self.update_handles()
+        changed = (
+            abs(self.pos().x() - self._drag_start_pos.x()) > 0.01
+            or abs(self.pos().y() - self._drag_start_pos.y()) > 0.01
+            or abs(self._rect.width() - self._drag_start_rect.width()) > 0.01
+            or abs(self._rect.height() - self._drag_start_rect.height()) > 0.01
+        )
+        self.last_previous_annotation = self._pre_edit_annotation
+        self._pre_edit_annotation = None
         self._sync_annotation()
         self.update()
 
-        if self.scene() and hasattr(self.scene(), "on_box_modified"):
+        if changed and self.scene() and hasattr(self.scene(), "on_box_modified"):
             self.scene().on_box_modified(self)
 
     def get_handle_at(self, pos: QPointF) -> int:
@@ -745,7 +729,6 @@ class AnnotationBBoxItem(QGraphicsItem):
         return ResizeHandle.NONE
 
     def mousePressEvent(self, event: QGraphicsSceneMouseEvent):
-        # Ignore right clicks so canvas can draw a box immediately
         if event.button() == Qt.MouseButton.RightButton:
             event.ignore()
             return
@@ -756,6 +739,11 @@ class AnnotationBBoxItem(QGraphicsItem):
                 self.start_resize(handle, event.scenePos())
                 event.accept()
                 return
+            self._move_start_pos = QPointF(self.pos())
+            if self._annotation is not None and hasattr(self._annotation, "copy"):
+                self._pre_edit_annotation = self._annotation.copy()
+            else:
+                self._pre_edit_annotation = None
 
         super().mousePressEvent(event)
 
@@ -777,9 +765,19 @@ class AnnotationBBoxItem(QGraphicsItem):
             return
 
         super().mouseReleaseEvent(event)
+        moved = (
+            self._move_start_pos is not None
+            and (
+                abs(self.pos().x() - self._move_start_pos.x()) > 0.01
+                or abs(self.pos().y() - self._move_start_pos.y()) > 0.01
+            )
+        )
+        self._move_start_pos = None
+        self.last_previous_annotation = self._pre_edit_annotation
+        self._pre_edit_annotation = None
         self._sync_annotation()
 
-        if self.scene() and hasattr(self.scene(), "on_box_modified"):
+        if moved and self.scene() and hasattr(self.scene(), "on_box_modified"):
             self.scene().on_box_modified(self)
 
     def contextMenuEvent(self, event: QGraphicsSceneContextMenuEvent):
@@ -824,16 +822,19 @@ class AnnotationBBoxItem(QGraphicsItem):
         is_sel = self.isSelected()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 
-        # Border stroke
+        # Border stroke (dashed if occluded, dotted if interpolated)
         pen_width = 2.5 if is_sel else 1.8
         pen = QPen(self.color, pen_width)
+        pen.setCosmetic(True)
         if self.occluded:
             pen.setStyle(Qt.PenStyle.DashLine)
+        elif not self.keyframe:
+            pen.setStyle(Qt.PenStyle.DashDotLine)
         painter.setPen(pen)
 
         # Fill
         fill_color = QColor(self.color)
-        fill_color.setAlpha(65 if is_sel else 25)
+        fill_color.setAlpha(60 if is_sel else 22)
         painter.setBrush(QBrush(fill_color))
         painter.drawRect(self._rect)
 
@@ -843,8 +844,10 @@ class AnnotationBBoxItem(QGraphicsItem):
             badge_text = self.label
             if self.show_track_id and self.track_id is not None:
                 badge_text = f"#{self.track_id} {badge_text}"
-            if self.show_confidence and self.confidence < 1.0:
+            if self.show_confidence and self.confidence < 0.999:
                 badge_text += f" {self.confidence:.2f}"
+            if self.is_locked:
+                badge_text = f"🔒 {badge_text}"
 
             painter.setFont(self._font)
             metrics = QFontMetrics(self._font)
@@ -860,9 +863,8 @@ class AnnotationBBoxItem(QGraphicsItem):
             painter.setBrush(QBrush(self.color))
             painter.drawRoundedRect(badge_rect, 3, 3)
 
-            luminance = (self.color.red() * 0.299 + self.color.green() * 0.587 + self.color.blue() * 0.114)
-            text_color = Qt.GlobalColor.black if luminance > 150 else Qt.GlobalColor.white
-            painter.setPen(QPen(text_color))
+            tr, tg, tb = get_contrast_text_rgb((self.color.red(), self.color.green(), self.color.blue()))
+            painter.setPen(QPen(QColor(tr, tg, tb)))
             painter.drawText(badge_rect, Qt.AlignmentFlag.AlignCenter, badge_text)
 
 

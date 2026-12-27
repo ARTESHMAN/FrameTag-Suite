@@ -1,26 +1,31 @@
-# FrameTag-Suite
+# FrameTag-Suite v2.0
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![GUI](https://img.shields.io/badge/GUI-PySide6-green.svg)](https://pypi.org/project/PySide6/)
-[![OpenCV](https://img.shields.io/badge/OpenCV-Computer%20Vision-red.svg)](https://opencv.org/)
+[![OpenCV](https://img.shields.io/badge/OpenCV-Contrib-red.svg)](https://opencv.org/)
 [![Tracking](https://img.shields.io/badge/Tracking-ByteTrack%20%7C%20CSRT-orange.svg)](#)
+[![Build](https://img.shields.io/badge/Windows-.exe%20Release-0ea5e9.svg)](#building-the-windows-exe)
 
-**FrameTag-Suite** is a desktop workstation engineered for high-throughput video annotation, multi-object tracking, and computer vision dataset curation. Developed with Python and PySide6, it pairs responsive manual annotation tools with deep learning detection (YOLO), automated tracking engines (ByteTrack, OpenCV CSRT), keyframe interpolation, and automated dataset quality audits.
+**FrameTag-Suite** is a high-throughput desktop workstation for video annotation, multi-object tracking, and computer vision dataset curation. Built with Python, PySide6, OpenCV Contrib, and NumPy, it pairs responsive manual annotation tools with real **ByteTrack** multi-object tracking, **OpenCV CSRT** visual step-tracking, keyframe interpolation, optional **YOLO** AI auto-labeling, dataset QA auditing, and lossless export/import pipelines.
 
 ---
 
-## Features
+## Key Features
 
-* **Interactive Graphics Canvas:** Low-latency 2D bounding box creation with drag-to-draw (Left or Right Click), 8-directional resize handles, boundary clamping, and onion-skin ghosting across adjacent frames.
-* **Cadence Hotkey Workflow:** Dedicated keyboard shortcuts (`D` for +1 frame, `F` for +20 frames) and track termination (`E`) for rapid sequential labeling.
-* **Hybrid Tracking Engine:**
-  * **Automated Batch Tracking:** Integrated ByteTrack algorithm for multi-object association across extended video sequences.
-  * **Visual Object Tracking:** Single-object visual tracking via OpenCV CSRT.
-  * **Linear Interpolation:** Fast temporal bounding box interpolation between keyframes.
-* **AI-Assisted Detection:** In-app YOLO integration for zero-shot object proposals, single-frame auto-tagging, and batch pre-labeling.
-* **Dataset Quality Audit (QA):** Built-in diagnostic validator that automatically flags temporal overlaps, ID swaps, zero-area coordinates, and missing frames.
-* **Universal Dataset Exporters:** Lossless export pipelines supporting YOLO (`.txt`), COCO (`.json`), Pascal VOC (`.xml`), and MOT Challenge formats.
-* **Workspace Persistence:** Project file serialization (`.dlm`), undo/redo command history, and background autosave with crash recovery.
+* **Interactive Graphics Canvas:** Low-latency 2D bounding box creation with Left/Right drag-to-draw, live dimension badge & crosshair overlay, 8-directional cosmetic resize handles, boundary clamping, true RGB color rendering, and working **Onion-Skin ghosting** (`Off` / `Previous` / `Next` / `Both`).
+* **Top Pro Studio Toolbar:** One-click switching between `Draw`, `Select`, and `Pan` modes, Undo/Redo with action descriptions, Onion-Skin dropdown, Fit/1:1 zoom, Track Lanes toggle, Auto-Tag, QA Audit, and Export.
+* **Drag & Drop + Recent Projects:** Drop any video (`.mp4`, `.avi`, `.mov`, `.mkv`, `.webm`, `.m4v`), image sequence folder, or `.dlm` project file directly onto the window.
+* **Cadence Hotkey Workflow:** Rapid forward box propagation (`D` for +1 frame, `F` for +20 frames), track termination (`E`), keyframe interpolation (`I`), and occlusion/outside toggles (`X` / `O`).
+* **Real Pure-NumPy ByteTrack Engine:**
+  * 8-state constant-velocity Kalman filter (`[cx, cy, a, h, vx, vy, va, vh]`).
+  * Vectorized IoU association with optimal 1-to-1 matching and class-consistency enforcement.
+  * Authentic two-stage **BYTE** matching (high-confidence match + low-confidence recovery) with configurable lost-track buffer and **frame stride** linear interpolation.
+* **Visual Object Tracking:** Single-object frame-step tracking via OpenCV CSRT (`Enter`) with drift/collapse guards and full Undo support.
+* **AI-Assisted Detection (Optional):** In-app Ultralytics YOLO integration (`.pt` weights) for single-frame auto-tagging and batch ByteTrack pre-labeling on CUDA / MPS / CPU.
+* **Dataset Quality Audit (QA) & Analytics:** Detects degenerate/zero-area boxes, out-of-bounds coordinates, extreme aspect ratios, velocity jumps/ID swaps, and orphaned interpolations — double-click any row to jump right to the frame.
+* **Bidirectional Dataset Pipelines:** Export/Import **YOLO** (`.txt` detection & track), **COCO** (`.json`), **MOT Challenge** (`gt.txt`), plus export **Pascal VOC** (`.xml`), **CSV** spreadsheets, **Train/Val/Test split YOLO datasets** (`data.yaml`), **Privacy Anonymization videos** (blur / mosaic / blackout), **Verification Overlay videos**, and **Sub-clips** — all non-destructive to the frame cache.
+* **Full Command-Pattern Undo/Redo:** Every edit (create, move/resize with pre-edit snapshot, delete box/track, split, merge, class change, interval purge with track/class/all scope, CSRT step) is cleanly reversible.
+* **Crash Recovery & Persistent Settings:** Non-destructive autosave snapshots (never overwrite your active project path), dirty-state exit prompt, and persistent preferences (`~/.frametag_suite/settings.json`).
 
 ---
 
@@ -28,58 +33,70 @@
 
 | Shortcut | Action | Context |
 | :--- | :--- | :--- |
-| **Left / Right Click Drag** | Draw new bounding box | Canvas View |
-| **D** | Propagate active box(es) forward by **1 frame** and step playhead | Global |
-| **F** | Propagate active box(es) forward across **20 frames** and seek | Global |
-| **E** | Terminate active track at current frame (purges downstream track history) | Active Track |
-| **I** | Interpolate boxes between previous and current keyframe | Active Track |
-| **Return / Enter** | Step-track forward 1 frame using CSRT | Active Track |
-| **X** | Toggle occluded state on active box | Active Box |
-| **O** | Toggle outside / out-of-frame state | Active Box |
-| **Delete / Backspace** | Delete active box on current frame | Canvas View |
-| **Shift + Delete** | Permanently delete entire track across all frames | Global |
+| **Left / Right Drag** | Draw new bounding box | Canvas (`Draw` mode) |
+| **Middle Click Drag** | Pan canvas viewport | Canvas |
+| **Arrow Keys** | Nudge selected box (`Shift` = 5 px) | Canvas (`Select` mode) |
+| **D** / **F** | Propagate active box(es) forward **+1** / **+20** frames | Global |
+| **E** | Terminate active track at current frame | Active Track |
+| **I** | Interpolate between previous and current keyframe | Active Track |
+| **Return / Enter** | Step-track forward 1 frame using CSRT (Undoable) | Active Track |
+| **X** / **O** | Toggle **occluded** / **outside** state | Active Box |
+| **Delete** / **Shift+Delete** | Delete active box / entire track | Global |
 | **Space** | Play / Pause video playback | Global |
-| **Right / Left Arrow** | Step forward / backward by 1 frame | Global |
-| **Shift + Right / Left** | Jump forward / backward by 10 frames | Global |
-| **Alt + Right / Left** | Jump to next / previous keyframe | Global |
-| **Ctrl + Z / Ctrl + Y** | Undo / Redo annotation command | Global |
-| **Shift + F** | Fit canvas to window | Canvas View |
-| **1** | Reset canvas to 1:1 native pixel scale | Canvas View |
+| **Left / Right Arrow** | Step backward / forward 1 frame | Global |
+| **Shift + Left / Right** | Jump 10 frames | Global |
+| **Alt + Left / Right** | Jump to previous / next keyframe | Global |
+| **Home / End** | Jump to first / last frame | Global |
+| **Ctrl+O / Ctrl+Shift+O** | Open video file / image sequence folder | Global |
+| **Ctrl+S / Ctrl+E / Ctrl+T** | Save project / Export studio / QA Audit | Global |
+| **Ctrl+Z / Ctrl+Y** | Undo / Redo last action | Global |
+| **Shift+F** / **1** | Fit canvas to window / 1:1 native pixel scale | View |
+| **F1** | Show keyboard shortcuts dialog | Global |
 
 ---
 
-## Installation & Setup
+## Windows Standalone Executable (`.exe`)
+
+Download the latest prebuilt **`FrameTag-Suite.exe`** from the **[GitHub Releases](https://github.com/ARTESHMAN/FrameTag-Suite/releases)** page and run it directly — no Python installation required.
+
+> **Note:** The standalone `.exe` bundles PySide6, OpenCV Contrib (with CSRT tracking), NumPy, and all exporters/importers for fast startup and compact size. To enable **YOLO `.pt` GPU/CPU inference**, run from source with `torch`, `torchvision`, and `ultralytics` installed.
+
+### Building the Windows `.exe` Locally
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
+```
+
+The standalone binary will be created at `dist\FrameTag-Suite.exe`.
+
+---
+
+## Installation from Source
 
 ### Prerequisites
 * Python 3.10, 3.11, or 3.12
-* A CUDA-capable GPU is recommended for accelerated YOLO inference (CPU execution is fully supported).
-
-### Installation Steps
+* Optional: CUDA-capable GPU + PyTorch + Ultralytics for accelerated YOLO inference.
 
 ```bash
-# Clone the repository
-git clone [https://github.com/ARTESHMAN/FrameTag-Suite.git](https://github.com/ARTESHMAN/FrameTag-Suite.git)
+git clone https://github.com/ARTESHMAN/FrameTag-Suite.git
 cd FrameTag-Suite
 
-# Create a virtual environment
-python -m venv venv
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# Linux / macOS:
+source .venv/bin/activate
 
-# Activate the virtual environment
-# On Linux / macOS:
-source venv/bin/activate
-# On Windows:
-venv\Scripts\activate
-
-# Install dependencies
 pip install -r requirements.txt
-
+python app.py
 ```
 
-### Launch
+### Running Tests
 
 ```bash
-python app.py
-
+python -m pytest -v
 ```
 
 ---
@@ -88,44 +105,57 @@ python app.py
 
 ```text
 FrameTag-Suite/
-├── app.py                     # Application entry point
+├── app.py                     # PySide6 entry point (supports frozen EXE & CLI args)
+├── FrameTag-Suite.spec        # PyInstaller one-file Windows build spec
+├── build_exe.ps1              # Automated Windows EXE build script
 ├── requirements.txt           # Python dependencies
 ├── assets/
-│   └── style.qss              # Workstation dark theme stylesheet
+│   ├── icon.ico / icon.png    # Application icons
+│   └── style.qss              # Modern dark studio stylesheet
 ├── config/
-│   └── default_config.json    # Default app settings and layout state
+│   └── default_config.json    # Default studio settings & ByteTrack parameters
 ├── core/
-│   ├── annotation_manager.py  # Central frame-indexed annotation storage
-│   ├── annotation_models.py   # Data models (Annotation, Track, Keyframe)
-│   ├── byte_track.py          # ByteTrack multi-object tracking implementation
-│   ├── cadence.py             # Hotkey propagation and cadence algorithms
-│   ├── detector.py            # YOLO model loading, inference, and NMS
-│   ├── history_manager.py     # Undo/Redo command stack (Command Pattern)
-│   ├── interpolation.py       # Linear coordinate interpolation engine
-│   ├── project_manager.py     # Project file serialization (.dlm) and autosave
-│   ├── track_manager.py       # Track lifecycle, ID assignment, and track merging
-│   ├── tracker.py             # OpenCV visual tracking wrappers (CSRT)
-│   └── video_thread.py        # Multithreaded frame decoding and LRU caching
+│   ├── annotation_manager.py  # Thread-safe dual-indexed annotation database
+│   ├── annotation_models.py   # Annotation & Track domain models
+│   ├── byte_track.py          # Pure-NumPy Kalman ByteTrack & batch QThread worker
+│   ├── cadence.py             # Forward-hold propagation & track termination
+│   ├── detector.py            # Optional Ultralytics YOLO wrapper & device resolver
+│   ├── frame_cache.py         # Memory-bounded LRU frame cache
+│   ├── history_manager.py     # Command Pattern Undo/Redo & transactions
+│   ├── interpolation.py       # Linear bbox & polygon interpolation engine
+│   ├── project_manager.py     # .dlm serialization, recent files & crash recovery
+│   ├── track_manager.py       # Track lifecycle, split, merge & lock enforcement
+│   ├── tracker.py             # OpenCV visual trackers (CSRT / KCF / MIL)
+│   └── video_thread.py        # Video/sequence decoder with GOP read optimization
 ├── gui/
-│   ├── canvas.py              # Main interactive graphics view
-│   ├── canvas_items.py        # AnnotationBBoxItem and interactive handles
-│   ├── class_panel.py         # Category catalog management and palette
-│   ├── dialogs.py             # Settings, track split/merge, interval purge
-│   ├── export_dialog.py       # Exporter configuration dialog
-│   ├── main_window.py         # Shell window coordinating panels and menus
-│   ├── model_panel.py         # AI detection and batch tracking interface
-│   ├── object_panel.py        # Active track listing and visibility toggles
-│   ├── properties_panel.py    # Per-box attribute inspector
-│   ├── timeline.py            # Playhead scrubber with keyframe markers
-│   ├── track_lanes.py         # Collapsible multi-track timeline visualization
-│   └── validation_dialog.py   # Dataset QA diagnostic interface
-└── utils/
-    ├── coco_io.py             # COCO JSON importer/exporter
-    ├── dataset_validator.py   # Structural and spatial anomaly checker
-    ├── mot_io.py              # MOT Challenge format parser
-    ├── voc_io.py              # Pascal VOC XML generator
-    └── yolo_io.py             # Ultralytics / Darknet YOLO format handler
-
+│   ├── canvas.py              # Interactive GraphicsView (RGB fix, onion-skin, HUD)
+│   ├── canvas_items.py        # AnnotationBBoxItem & 8-way resize handles
+│   ├── class_panel.py         # Category catalog management & active class selector
+│   ├── dialogs.py             # Interval purge, merge conflict & preferences dialogs
+│   ├── export_dialog.py       # Export Studio (datasets + privacy/overlay/subclip)
+│   ├── main_window.py         # Master studio shell, toolbar, menus & drag-and-drop
+│   ├── model_panel.py         # YOLO weights & ByteTrack hyperparameter controls
+│   ├── object_panel.py        # Track table with inline visibility/lock toggles
+│   ├── properties_panel.py    # Per-box attribute & provenance inspector
+│   ├── timeline.py            # Viewport-clipped scrubber & timecode display
+│   ├── track_lanes.py         # Zoom-synced multi-track horizontal activity lanes
+│   └── validation_dialog.py   # Dataset QA checker & analytics dashboard
+├── utils/
+│   ├── coco_io.py             # COCO JSON importer/exporter
+│   ├── colors.py              # Shared deterministic RGB/BGR/Hex color palette
+│   ├── dataset_splitter.py    # Train/Val/Test YOLO dataset exporter + data.yaml
+│   ├── dataset_validator.py   # Spatial & temporal anomaly validator
+│   ├── io_handlers.py         # Unified I/O & CSV exporter
+│   ├── logging_utils.py       # Rotating file + console logging setup
+│   ├── mot_io.py              # MOT Challenge importer/exporter
+│   ├── privacy.py             # Non-destructive blur/mosaic/blackout video renderer
+│   ├── statistics.py          # Dataset analytics calculator
+│   ├── timecode.py            # Frame-accurate HH:MM:SS:FF formatting & parsing
+│   ├── video_utils.py         # Annotated overlay video & sub-clip extractor
+│   ├── voc_io.py              # Pascal VOC XML exporter
+│   └── yolo_io.py             # YOLO detection/track importer/exporter
+└── tests/
+    └── test_suite.py          # Automated unit, regression & GUI smoke tests
 ```
 
 ---
@@ -133,15 +163,14 @@ FrameTag-Suite/
 ## Supported Formats
 
 ### Media Input
+* **Video Formats:** `.mp4`, `.avi`, `.mkv`, `.mov`, `.webm`, `.m4v`
+* **Image Sequences:** `.png`, `.jpg`, `.jpeg`, `.bmp`, `.webp`, `.tif`, `.tiff`
 
-* **Video Formats:** `.mp4`, `.avi`, `.mkv`, `.mov`, `.webm`
-* **Image Sequences:** `.png`, `.jpg`, `.jpeg`
-
-### Dataset Exporters
-
-* **YOLO Format:** `<class_id> <x_center> <y_center> <width> <height>` (normalized `[0.0, 1.0]`)
-* **COCO JSON:** Instance annotation schema with bounding box sequences
-* **Pascal VOC XML:** Coordinates (`xmin`, `ymin`, `xmax`, `ymax`) with category metadata
-* **MOT Challenge:** `<frame>, <id>, <bb_left>, <bb_top>, <bb_width>, <bb_height>, <conf>, <x>, <y>, <z>`
-
----
+### Import / Export Formats
+* **YOLO Detection & Track:** `.txt` (`<class_id> <xc> <yc> <w> <h> [track_id]`)
+* **MS COCO Instances:** `.json`
+* **MOT Challenge:** `gt.txt`
+* **Pascal VOC (Export):** `.xml`
+* **CSV Spreadsheet (Export):** `.csv`
+* **Partitioned YOLO Dataset (Export):** `images/` + `labels/` + `data.yaml`
+* **Video Rendering (Export):** Privacy blur/mosaic/blackout, verification overlay, clean sub-clip (`.mp4`)

@@ -76,7 +76,7 @@ def export_partitioned_yolo_dataset(
         lbl_split_dir = os.path.join(output_dir, "labels", split_name)
 
         for f_idx in frames:
-            frame_bgr = video_provider.get_frame_at(f_idx)
+            frame_bgr = video_provider.get_frame_at(f_idx) if hasattr(video_provider, "get_frame_at") else video_provider.get_frame(f_idx)
             if frame_bgr is None:
                 continue
 

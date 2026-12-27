@@ -34,17 +34,19 @@ from PySide6.QtWidgets import (
 
 from core.annotation_manager import AnnotationManager
 from core.project_manager import ClassCatalogEntry
+from utils.colors import get_track_hex
 
 
 class ClassPanel(QWidget):
     """
-    Class management panel for adding, renaming, and coloring project categories.
+    Class management panel for adding, renaming, selecting, and coloring project categories.
     """
 
     class_created = Signal(int, str, str)       # class_id, name, hex_color
     class_renamed = Signal(int, str)            # class_id, new_name
     class_color_changed = Signal(int, str)      # class_id, hex_color
     class_deleted = Signal(int)                 # class_id
+    class_selected = Signal(int, str)           # class_id, name
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
@@ -69,8 +71,13 @@ class ClassPanel(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.itemSelectionChanged.connect(self._on_selection_changed)
 
         layout.addWidget(self.table, stretch=1)
+
+        hint = QLabel("Click a class row to set the active drawing category.")
+        hint.setStyleSheet("color: #71717a; font-size: 11px;")
+        layout.addWidget(hint)
 
         # Action Buttons
         btn_layout = QHBoxLayout()
@@ -141,15 +148,20 @@ class ClassPanel(QWidget):
         row = sel[0].row()
         return int(self.table.item(row, 1).text())
 
+    def _on_selection_changed(self) -> None:
+        cid = self._get_selected_class_id()
+        if cid is not None and cid in self.classes:
+            self.class_selected.emit(cid, self.classes[cid].name)
+
     def _add_class(self) -> None:
         name, ok = QInputDialog.getText(self, "Add Class", "Class Category Name:")
         if not ok or not name.strip():
             return
         name = name.strip().lower()
 
-        # Find next available ID
+        # Find next available ID with a distinct palette color
         next_id = max(self.classes.keys(), default=-1) + 1
-        default_color = "#00ADB5"
+        default_color = get_track_hex(next_id + 1)
         entry = ClassCatalogEntry(class_id=next_id, name=name, color=default_color)
         self.classes[next_id] = entry
         self.class_created.emit(next_id, name, default_color)

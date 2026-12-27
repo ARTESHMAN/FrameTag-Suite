@@ -10,6 +10,7 @@ Video Processing & Preview Overlay Utilities for DarkLabel Modern:
 from __future__ import annotations
 
 from collections import deque
+import os
 import time
 from typing import Callable, Dict, List, Optional, Set, Tuple
 import cv2
@@ -17,7 +18,8 @@ import numpy as np
 
 from core.annotation_manager import AnnotationManager
 from core.annotation_models import Annotation, ShapeType
-from gui.canvas_items import get_track_color
+from utils.colors import get_contrast_text_rgb, get_track_bgr, get_track_rgb
+from utils.timecode import format_timecode
 
 
 def extract_subclip(
@@ -41,6 +43,7 @@ def extract_subclip(
     height = video_provider.height
     fps = video_provider.fps if video_provider.fps > 0 else 30.0
 
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(out_path, fourcc, fps, (width, height))
 
@@ -56,7 +59,7 @@ def extract_subclip(
                 writer.release()
                 return (False, processed_count)
 
-            frame = video_provider.get_frame_at(f_idx)
+            frame = video_provider.get_frame_at(f_idx) if hasattr(video_provider, "get_frame_at") else video_provider.get_frame(f_idx)
             if frame is None:
                 break
 
@@ -100,6 +103,7 @@ def render_annotated_video(
     height = video_provider.height
     fps = video_provider.fps if video_provider.fps > 0 else 30.0
 
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(out_path, fourcc, fps, (width, height))
 
@@ -118,9 +122,10 @@ def render_annotated_video(
                 writer.release()
                 return (False, processed_count)
 
-            frame = video_provider.get_frame_at(f_idx)
-            if frame is None:
+            raw_frame = video_provider.get_frame_at(f_idx) if hasattr(video_provider, "get_frame_at") else video_provider.get_frame(f_idx)
+            if raw_frame is None:
                 break
+            frame = raw_frame.copy()
 
             with manager.lock:
                 boxes = manager.get_annotations(f_idx, visible_only=True, include_outside=False)
@@ -141,8 +146,7 @@ def render_annotated_video(
 
                 for tid, pts in trajectories.items():
                     if len(pts) > 1:
-                        qcolor = get_track_color(tid)
-                        bgr_color = (qcolor.blue(), qcolor.green(), qcolor.red())
+                        bgr_color = get_track_bgr(tid)
                         for i in range(1, len(pts)):
                             thickness = max(1, int(2.5 * (i / len(pts))))
                             cv2.line(frame, pts[i - 1], pts[i], bgr_color, thickness)
@@ -152,8 +156,8 @@ def render_annotated_video(
                 if b.shape_type != ShapeType.BBOX:
                     continue
 
-                qcolor = get_track_color(b.track_id)
-                bgr_color = (qcolor.blue(), qcolor.green(), qcolor.red())
+                rgb_color = get_track_rgb(b.track_id)
+                bgr_color = (rgb_color[2], rgb_color[1], rgb_color[0])
 
                 x1, y1 = int(b.x), int(b.y)
                 x2, y2 = int(b.x + b.width), int(b.y + b.height)
@@ -186,8 +190,8 @@ def render_annotated_video(
                     cv2.rectangle(frame, (x1, tag_y1), (tag_x2, tag_y2), bgr_color, -1)
 
                     # Text label (white or black contrast)
-                    luminance = (qcolor.red() * 299 + qcolor.green() * 587 + qcolor.blue() * 114) / 1000
-                    txt_color = (0, 0, 0) if luminance > 140 else (255, 255, 255)
+                    txt_rgb = get_contrast_text_rgb(rgb_color)
+                    txt_color = (txt_rgb[2], txt_rgb[1], txt_rgb[0])
                     cv2.putText(
                         frame,
                         tag_text,
@@ -202,8 +206,7 @@ def render_annotated_video(
             # 3. Draw Bottom Telemetry Banner
             banner_h = 24
             cv2.rectangle(frame, (0, height - banner_h), (width, height), (18, 19, 22), -1)
-            timecode_sec = f_idx / fps
-            tc_str = f"{int(timecode_sec // 3600):02}:{int((timecode_sec % 3600) // 60):02}:{int(timecode_sec % 60):02}:{int(f_idx % fps):02}"
+            tc_str = format_timecode(f_idx, fps)
             banner_text = f"Frame: {f_idx:,} / {total - 1:,} | Time: {tc_str} | Active: {len(boxes)}"
             cv2.putText(
                 frame,

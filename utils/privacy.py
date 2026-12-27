@@ -11,6 +11,7 @@ Video Anonymization & Privacy Processing Engine for DarkLabel Modern:
 from __future__ import annotations
 
 from enum import Enum
+import os
 import time
 from typing import Callable, List, Optional, Set, Tuple
 import cv2
@@ -97,6 +98,7 @@ def render_privacy_video(
     height = video_provider.height
     fps = video_provider.fps if video_provider.fps > 0 else 30.0
 
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(out_path, fourcc, fps, (width, height))
 
@@ -112,9 +114,10 @@ def render_privacy_video(
                 writer.release()
                 return (False, processed_count)
 
-            frame_bgr = video_provider.get_frame_at(f_idx)
-            if frame_bgr is None:
+            raw_frame = video_provider.get_frame_at(f_idx) if hasattr(video_provider, "get_frame_at") else video_provider.get_frame(f_idx)
+            if raw_frame is None:
                 break
+            frame_bgr = raw_frame.copy()
 
             # Fetch frame annotations under thread lock
             with manager.lock:

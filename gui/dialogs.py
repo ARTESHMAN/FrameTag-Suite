@@ -97,7 +97,11 @@ class IntervalPurgeDialog(QDialog):
             scope = "track"
         elif self.rad_class.isChecked():
             scope = "class"
-        return (self.spin_start.value(), self.spin_end.value(), scope)
+        s = self.spin_start.value()
+        e = self.spin_end.value()
+        if s > e:
+            s, e = e, s
+        return (s, e, scope)
 
 
 class MergeConflictDialog(QDialog):
@@ -206,9 +210,20 @@ class SettingsDialog(QDialog):
         cur_dev = self.settings.get("preferred_device", "Auto Detect")
         self.combo_device.setCurrentText(cur_dev)
 
+        self.spin_track_buffer = QSpinBox()
+        self.spin_track_buffer.setRange(1, 300)
+        self.spin_track_buffer.setValue(int(self.settings.get("track_buffer", 30)))
+        self.spin_track_buffer.setSuffix(" frames")
+
+        self.spin_frame_stride = QSpinBox()
+        self.spin_frame_stride.setRange(1, 15)
+        self.spin_frame_stride.setValue(int(self.settings.get("frame_stride", 1)))
+
         ai_form.addRow("Default Confidence:", self.spin_conf)
         ai_form.addRow("Default NMS IoU:", self.spin_iou)
         ai_form.addRow("Preferred Device:", self.combo_device)
+        ai_form.addRow("ByteTrack Buffer:", self.spin_track_buffer)
+        ai_form.addRow("Default Frame Stride:", self.spin_frame_stride)
         tabs.addTab(tab_ai, "AI & Tracker")
 
         # Tab 3: Memory & Autosave
@@ -224,8 +239,14 @@ class SettingsDialog(QDialog):
         self.spin_autosave.setValue(int(self.settings.get("autosave_interval_sec", 60)))
         self.spin_autosave.setSuffix(" sec")
 
+        self.spin_onion = QDoubleSpinBox()
+        self.spin_onion.setRange(0.05, 0.90)
+        self.spin_onion.setSingleStep(0.05)
+        self.spin_onion.setValue(float(self.settings.get("onion_opacity", 0.35)))
+
         mem_form.addRow("RAM Video Cache Size:", self.spin_cache)
         mem_form.addRow("Autosave Frequency:", self.spin_autosave)
+        mem_form.addRow("Onion Skin Opacity:", self.spin_onion)
         tabs.addTab(tab_mem, "System & Cache")
 
         layout.addWidget(tabs)
@@ -237,13 +258,18 @@ class SettingsDialog(QDialog):
 
     def get_settings(self) -> Dict[str, Any]:
         """Returns the updated preferences dictionary."""
-        return {
-            "cadence_fps": self.spin_cadence.value(),
+        updated = dict(self.settings)
+        updated.update({
+            "cadence_fps": float(self.spin_cadence.value()),
             "auto_interpolate": self.chk_auto_interp.isChecked(),
             "forward_hold": self.chk_forward_hold.isChecked(),
             "confidence_threshold": self.spin_conf.value(),
             "iou_threshold": self.spin_iou.value(),
             "preferred_device": self.combo_device.currentText(),
+            "track_buffer": self.spin_track_buffer.value(),
+            "frame_stride": self.spin_frame_stride.value(),
             "cache_size_mb": self.spin_cache.value(),
             "autosave_interval_sec": self.spin_autosave.value(),
-        }
+            "onion_opacity": self.spin_onion.value(),
+        })
+        return updated

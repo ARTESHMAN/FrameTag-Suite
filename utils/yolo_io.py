@@ -14,7 +14,7 @@ import re
 from typing import Callable, Dict, List, Optional, Tuple
 
 from core.annotation_manager import AnnotationManager
-from core.annotation_models import Annotation, ShapeType
+from core.annotation_models import Annotation, AnnotationSource, ShapeType
 
 
 def export_yolo_txt(

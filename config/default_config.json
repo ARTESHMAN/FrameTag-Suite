@@ -1,0 +1,26 @@
+{
+  "cadence_fps": 5.0,
+  "auto_interpolate": true,
+  "forward_hold": true,
+  "confidence_threshold": 0.25,
+  "iou_threshold": 0.45,
+  "track_thresh": 0.5,
+  "track_buffer": 30,
+  "match_thresh": 0.3,
+  "frame_stride": 1,
+  "preferred_device": "Auto Detect",
+  "cache_size_mb": 512,
+  "autosave_interval_sec": 60,
+  "onion_opacity": 0.35,
+  "show_crosshair": true,
+  "show_labels": true,
+  "show_track_ids": true,
+  "show_confidence": true,
+  "default_classes": [
+    "person",
+    "vehicle",
+    "fire",
+    "smoke",
+    "target"
+  ]
+}

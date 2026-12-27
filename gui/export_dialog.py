@@ -310,6 +310,21 @@ class ExportDialog(QDialog):
         p_form.addRow("Method:", self.combo_priv_mode)
         m_layout.addWidget(p_grp)
 
+        # Overlay options
+        ov_grp = QGroupBox("Verification Overlay Options")
+        ov_layout = QHBoxLayout(ov_grp)
+        self.chk_ov_ids = QCheckBox("Track IDs")
+        self.chk_ov_ids.setChecked(True)
+        self.chk_ov_labels = QCheckBox("Labels")
+        self.chk_ov_labels.setChecked(True)
+        self.chk_ov_conf = QCheckBox("Confidence")
+        self.chk_ov_conf.setChecked(True)
+        self.chk_ov_traj = QCheckBox("Trajectories")
+        self.chk_ov_traj.setChecked(True)
+        for chk in (self.chk_ov_ids, self.chk_ov_labels, self.chk_ov_conf, self.chk_ov_traj):
+            ov_layout.addWidget(chk)
+        m_layout.addWidget(ov_grp)
+
         # Frame Range
         range_grp = QGroupBox("Temporal Frame Range")
         r_form = QFormLayout(range_grp)
@@ -371,20 +386,33 @@ class ExportDialog(QDialog):
             valid_class_ids=valid_classes or None
         )
 
+        self._last_error_count = report.error_count
         if report.error_count > 0:
-            self.lbl_qa_status.setText(f"❌ {report.error_count} Fatal Errors detected! (Export blocked)")
-            self.lbl_qa_status.setStyleSheet("color: #FF5252; font-weight: bold;")
-            self.btn_start.setEnabled(False)
+            self.lbl_qa_status.setText(f"❌ {report.error_count} Errors detected (will ask before exporting)")
+            self.lbl_qa_status.setStyleSheet("color: #f87171; font-weight: bold;")
+            self.btn_start.setEnabled(True)
         elif report.warning_count > 0:
             self.lbl_qa_status.setText(f"⚠️ Clean with {report.warning_count} Warnings (Ready to export)")
-            self.lbl_qa_status.setStyleSheet("color: #FFA726; font-weight: bold;")
+            self.lbl_qa_status.setStyleSheet("color: #fbbf24; font-weight: bold;")
             self.btn_start.setEnabled(True)
         else:
             self.lbl_qa_status.setText("✅ Dataset 100% Validated & Clean")
-            self.lbl_qa_status.setStyleSheet("color: #00E676; font-weight: bold;")
+            self.lbl_qa_status.setStyleSheet("color: #4ade80; font-weight: bold;")
             self.btn_start.setEnabled(True)
 
     def _browse_destination(self) -> None:
+        if getattr(self, "_last_error_count", 0) > 0:
+            reply = QMessageBox.warning(
+                self,
+                "QA Errors Detected",
+                f"The validator found {self._last_error_count} error(s).\n\n"
+                "Do you want to proceed with exporting anyway?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return
+
         is_ml_tab = (self.tabs.currentIndex() == 0)
         if is_ml_tab:
             if self.rad_yolo.isChecked() or self.rad_yolo_track.isChecked() or self.rad_voc.isChecked() or self.rad_sampled.isChecked():
@@ -414,6 +442,18 @@ class ExportDialog(QDialog):
         if not dest:
             QMessageBox.warning(self, "Missing Path", "Please specify an output destination path.")
             return
+
+        if getattr(self, "_last_error_count", 0) > 0:
+            reply = QMessageBox.warning(
+                self,
+                "QA Errors Detected",
+                f"The validator found {self._last_error_count} error(s).\n\n"
+                "Do you want to proceed with exporting anyway?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return
 
         is_ml_tab = (self.tabs.currentIndex() == 0)
         task_type = ""
@@ -452,10 +492,10 @@ class ExportDialog(QDialog):
                 params["mode"] = [PrivacyMode.GAUSSIAN_BLUR, PrivacyMode.PIXELATED_MOSAIC, PrivacyMode.SOLID_BLACKOUT][idx]
             elif self.rad_overlay.isChecked():
                 task_type = "overlay"
-                params["show_ids"] = True
-                params["show_labels"] = True
-                params["show_conf"] = True
-                params["show_trajectory"] = True
+                params["show_ids"] = self.chk_ov_ids.isChecked()
+                params["show_labels"] = self.chk_ov_labels.isChecked()
+                params["show_conf"] = self.chk_ov_conf.isChecked()
+                params["show_trajectory"] = self.chk_ov_traj.isChecked()
             elif self.rad_subclip.isChecked():
                 task_type = "subclip"
 

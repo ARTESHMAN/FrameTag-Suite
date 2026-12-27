@@ -85,6 +85,7 @@ class ObjectPanel(QWidget):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         self.table.itemSelectionChanged.connect(self._on_table_selection_changed)
+        self.table.cellClicked.connect(self._on_cell_clicked)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._show_context_menu)
 
@@ -93,20 +94,25 @@ class ObjectPanel(QWidget):
         # 3. Action Toolbar Row
         action_layout = QHBoxLayout()
         self.btn_hide_all = QPushButton("Hide All")
-        self.btn_hide_all.setFixedHeight(24)
+        self.btn_hide_all.setFixedHeight(26)
         self.btn_hide_all.clicked.connect(lambda: self._set_all_visibility(False))
 
         self.btn_show_all = QPushButton("Show All")
-        self.btn_show_all.setFixedHeight(24)
+        self.btn_show_all.setFixedHeight(26)
         self.btn_show_all.clicked.connect(lambda: self._set_all_visibility(True))
 
         self.btn_lock_all = QPushButton("Lock All")
-        self.btn_lock_all.setFixedHeight(24)
+        self.btn_lock_all.setFixedHeight(26)
         self.btn_lock_all.clicked.connect(lambda: self._set_all_locks(True))
+
+        self.btn_unlock_all = QPushButton("Unlock")
+        self.btn_unlock_all.setFixedHeight(26)
+        self.btn_unlock_all.clicked.connect(lambda: self._set_all_locks(False))
 
         action_layout.addWidget(self.btn_hide_all)
         action_layout.addWidget(self.btn_show_all)
         action_layout.addWidget(self.btn_lock_all)
+        action_layout.addWidget(self.btn_unlock_all)
         layout.addLayout(action_layout)
 
     def set_manager(self, manager: AnnotationManager) -> None:
@@ -207,6 +213,25 @@ class ObjectPanel(QWidget):
             self.active_track_id = tid
             self.track_selected.emit(tid)
 
+    def _on_cell_clicked(self, row: int, col: int) -> None:
+        if not self.annotation_manager or col not in (3, 4):
+            return
+        id_item = self.table.item(row, 1)
+        if not id_item:
+            return
+        tid = int(id_item.data(Qt.UserRole))
+        track = self.annotation_manager.track_manager.get_track(tid)
+        if not track:
+            return
+        if col == 3:
+            track.visible = not track.visible
+            self.refresh()
+            self.track_visibility_toggled.emit(tid, track.visible)
+        elif col == 4:
+            track.locked = not track.locked
+            self.refresh()
+            self.track_lock_toggled.emit(tid, track.locked)
+
     def _set_all_visibility(self, visible: bool) -> None:
         if not self.annotation_manager:
             return
@@ -214,8 +239,7 @@ class ObjectPanel(QWidget):
             for t in self.annotation_manager.track_manager.tracks.values():
                 t.visible = visible
         self.refresh()
-        if self.active_track_id:
-            self.track_visibility_toggled.emit(self.active_track_id, visible)
+        self.track_visibility_toggled.emit(self.active_track_id or 0, visible)
 
     def _set_all_locks(self, locked: bool) -> None:
         if not self.annotation_manager:
@@ -224,8 +248,7 @@ class ObjectPanel(QWidget):
             for t in self.annotation_manager.track_manager.tracks.values():
                 t.locked = locked
         self.refresh()
-        if self.active_track_id:
-            self.track_lock_toggled.emit(self.active_track_id, locked)
+        self.track_lock_toggled.emit(self.active_track_id or 0, locked)
 
     def _show_context_menu(self, pos: QPoint) -> None:
         item = self.table.itemAt(pos)

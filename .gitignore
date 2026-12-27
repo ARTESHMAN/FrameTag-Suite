@@ -1,6 +1,8 @@
 *.zip
 venv/
 .venv/
+build/
+dist/
 logs/
 1/
 22/
@@ -10,3 +12,5 @@ __pycache__/
 *.avi
 *.mkv
 *.mov
+*.webm
+.pytest_cache/

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from core.annotation_manager import AnnotationManager
 from core.annotation_models import Annotation, AnnotationSource, ShapeType
@@ -69,7 +69,7 @@ def export_coco_json(
                 ann_id_counter += 1
 
     coco_payload = {
-        "info": {"description": "DarkLabel Modern Export", "version": "1.0"},
+        "info": {"description": "FrameTag Suite Export", "version": "2.0"},
         "images": images,
         "annotations": annotations,
         "categories": categories

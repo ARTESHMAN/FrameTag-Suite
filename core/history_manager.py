@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 import copy
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.annotation_manager import AnnotationManager
 from core.annotation_models import Annotation, Track
@@ -93,16 +93,24 @@ class RemoveAnnotationCommand(Command):
 class UpdateAnnotationCommand(Command):
     """Updates geometry, flags, or attributes of an existing annotation."""
 
-    def __init__(self, new_annotation: Annotation, description: str = ""):
+    def __init__(
+        self,
+        new_annotation: Annotation,
+        description: str = "",
+        previous_annotation: Optional[Annotation] = None,
+    ):
         super().__init__(description or f"Modify #{new_annotation.track_id} on frame {new_annotation.frame_index}")
         self.new_annotation = new_annotation.copy()
-        self.previous_annotation: Optional[Annotation] = None
+        self.previous_annotation: Optional[Annotation] = (
+            previous_annotation.copy() if previous_annotation is not None else None
+        )
 
     def execute(self, manager: AnnotationManager) -> bool:
         with manager.lock:
-            existing = manager.get_annotation(self.new_annotation.frame_index, self.new_annotation.track_id)
-            if existing is not None:
-                self.previous_annotation = existing.copy()
+            if self.previous_annotation is None:
+                existing = manager.get_annotation(self.new_annotation.frame_index, self.new_annotation.track_id)
+                if existing is not None:
+                    self.previous_annotation = existing.copy()
             manager.add_or_update_annotation(self.new_annotation.copy(), auto_create_track=True)
             return True
 
@@ -176,22 +184,28 @@ class DeleteTailCommand(Command):
 
 
 class DeleteIntervalCommand(Command):
-    """Deletes all annotations within a frame range."""
+    """Deletes all annotations within a frame range (optionally scoped by track or class)."""
 
     def __init__(
         self,
         start_frame: int,
         end_frame: int,
         track_id: Optional[int] = None,
+        class_id: Optional[int] = None,
         description: str = ""
     ):
+        if start_frame > end_frame:
+            start_frame, end_frame = end_frame, start_frame
+        scope_label = f" for #{track_id}" if track_id is not None else (
+            f" for class #{class_id}" if class_id is not None else ""
+        )
         super().__init__(
-            description or f"Purge interval [{start_frame}, {end_frame}]"
-            + (f" for #{track_id}" if track_id else "")
+            description or f"Purge interval [{start_frame}, {end_frame}]{scope_label}"
         )
         self.start_frame = start_frame
         self.end_frame = end_frame
         self.track_id = track_id
+        self.class_id = class_id
         self.purged_annotations: List[Annotation] = []
 
     def execute(self, manager: AnnotationManager) -> bool:
@@ -200,15 +214,67 @@ class DeleteIntervalCommand(Command):
             for f in range(self.start_frame, self.end_frame + 1):
                 boxes = manager.get_annotations(f, visible_only=False, include_outside=True)
                 for b in boxes:
-                    if self.track_id is None or b.track_id == self.track_id:
-                        self.purged_annotations.append(b.copy())
-            manager.delete_interval(self.start_frame, self.end_frame, track_id=self.track_id, force=True)
+                    track = manager.track_manager.get_track(b.track_id)
+                    if track and track.locked:
+                        continue
+                    if self.track_id is not None and b.track_id != self.track_id:
+                        continue
+                    if self.class_id is not None and b.class_id != self.class_id:
+                        continue
+                    self.purged_annotations.append(b.copy())
+            manager.delete_interval(
+                self.start_frame,
+                self.end_frame,
+                track_id=self.track_id,
+                class_id=self.class_id,
+                force=False,
+            )
             return True
 
     def undo(self, manager: AnnotationManager) -> bool:
         with manager.lock:
             for ann in self.purged_annotations:
                 manager.add_or_update_annotation(ann.copy(), auto_create_track=True)
+            return True
+
+
+class ChangeTrackClassCommand(Command):
+    """Reassigns the class ID and name for an entire track and all its frames."""
+
+    def __init__(self, track_id: int, new_class_id: int, new_class_name: str, description: str = ""):
+        super().__init__(description or f"Change Track #{track_id} class to '{new_class_name}'")
+        self.track_id = track_id
+        self.new_class_id = new_class_id
+        self.new_class_name = new_class_name
+        self._old_class_id: Optional[int] = None
+        self._old_class_name: Optional[str] = None
+
+    def execute(self, manager: AnnotationManager) -> bool:
+        with manager.lock:
+            track = manager.track_manager.get_track(self.track_id)
+            if not track:
+                return False
+            self._old_class_id = track.class_id
+            self._old_class_name = track.class_name
+            track.class_id = self.new_class_id
+            track.class_name = self.new_class_name
+            for ann in track.annotations.values():
+                ann.class_id = self.new_class_id
+                ann.class_name = self.new_class_name
+            return True
+
+    def undo(self, manager: AnnotationManager) -> bool:
+        with manager.lock:
+            if self._old_class_id is None or self._old_class_name is None:
+                return False
+            track = manager.track_manager.get_track(self.track_id)
+            if not track:
+                return False
+            track.class_id = self._old_class_id
+            track.class_name = self._old_class_name
+            for ann in track.annotations.values():
+                ann.class_id = self._old_class_id
+                ann.class_name = self._old_class_name
             return True
 
 
@@ -440,6 +506,14 @@ class HistoryManager:
     def is_dirty(self) -> bool:
         """Returns True if current history index differs from last saved state."""
         return len(self.undo_stack) != self._saved_command_index
+
+    @property
+    def last_undo_description(self) -> str:
+        return self.undo_stack[-1].description if self.undo_stack else ""
+
+    @property
+    def last_redo_description(self) -> str:
+        return self.redo_stack[-1].description if self.redo_stack else ""
 
     def mark_saved(self) -> None:
         """Designates current state as clean / synchronized with disk."""
