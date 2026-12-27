@@ -1,7 +1,7 @@
 """
 utils/mot_io.py
 
-MOT Challenge Benchmark Exporter & Importer for DarkLabel Modern:
+MOT Challenge Benchmark Exporter & Importer for FrameTag Suite:
 - Format: <frame>, <id>, <bb_left>, <bb_top>, <bb_width>, <bb_height>, <conf>, <x>, <y>, <z>
 - Note: MOT challenge uses 1-based frame indexing (Frame 0 in app = Frame 1 in MOT).
 """

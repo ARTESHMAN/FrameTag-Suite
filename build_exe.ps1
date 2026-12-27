@@ -1,4 +1,4 @@
-# Build standalone Windows executable for FrameTag Suite v2.0
+# Build standalone Windows executable for FrameTag Suite v2.1
 $ErrorActionPreference = "Stop"
 
 $pyinstaller = Join-Path $PSScriptRoot ".venv\Scripts\pyinstaller.exe"

@@ -53,7 +53,7 @@ def main() -> None:
     if sys.platform == "win32":
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FrameTag.Suite.2.0")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FrameTag.Suite.2.1")
         except Exception:
             pass
 
@@ -89,11 +89,11 @@ def main() -> None:
 
     window.show()
 
-    # Optional CLI argument: open a video file, folder, or .dlm project directly
+    # Optional CLI argument: open a video file, folder, or .fts project directly
     if len(sys.argv) > 1:
         target = sys.argv[1]
         if os.path.exists(target):
-            if target.lower().endswith(".dlm"):
+            if target.lower().endswith(".fts"):
                 window.open_project_path(target)
             else:
                 window.open_media_path(target)

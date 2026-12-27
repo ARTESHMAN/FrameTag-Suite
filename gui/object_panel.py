@@ -1,7 +1,7 @@
 """
 gui/object_panel.py
 
-Right-hand object management panel for DarkLabel Modern:
+Right-hand object management panel for FrameTag Suite:
 - Tabular list of all active/historical tracks in the project.
 - Real-time search/filtering across Track ID, Class Name, and custom attributes.
 - Inline controls: Visibility toggles (👁), Lock state toggles (🔒), and deterministic color chips.

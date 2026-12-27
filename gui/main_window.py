@@ -1,7 +1,7 @@
 """
 gui/main_window.py
 
-Master Studio Shell for FrameTag Suite v2.0:
+Master Studio Shell for FrameTag Suite v2.1:
 - Houses CanvasView, TimelineWidget, collapsible TrackLanesWidget, and sidebar studio tabs.
 - Top Workstation Toolbar with mode switching, Onion Skinning, Undo/Redo, QA, and Export.
 - Drag & Drop media/project loading, Recent Projects, and Annotation Importers (YOLO/COCO/MOT).
@@ -312,7 +312,7 @@ class FrameTagMainWindow(QMainWindow):
         self._act(m_file, "Open Media File...", "Ctrl+O", self.open_media)
         self._act(m_file, "Open Image Sequence Folder...", "Ctrl+Shift+O", self.open_image_folder)
         m_file.addSeparator()
-        self._act(m_file, "Open Project (.dlm)...", "Ctrl+L", self.open_project)
+        self._act(m_file, "Open Project (.fts)...", "Ctrl+L", self.open_project)
         self.menu_recent = m_file.addMenu("Recent Projects")
         self._refresh_recent_menu()
         self._act(m_file, "Save Project", "Ctrl+S", self.save_project)
@@ -546,7 +546,7 @@ class FrameTagMainWindow(QMainWindow):
         local_path = urls[0].toLocalFile()
         if not local_path or not os.path.exists(local_path):
             return
-        if local_path.lower().endswith(".dlm"):
+        if local_path.lower().endswith(".fts"):
             self.open_project_path(local_path)
         elif os.path.isdir(local_path) or local_path.lower().endswith(VIDEO_EXTENSIONS + IMAGE_EXTENSIONS):
             self.open_media_path(local_path)
@@ -1179,7 +1179,7 @@ class FrameTagMainWindow(QMainWindow):
         QMessageBox.about(
             self,
             "About FrameTag Suite",
-            "<h3>FrameTag Suite v2.0</h3>"
+            "<h3>FrameTag Suite v2.1</h3>"
             "<p>High-performance desktop workstation for video annotation, "
             "multi-object tracking (ByteTrack &amp; CSRT), and automated "
             "computer vision dataset curation.</p>"
@@ -1303,12 +1303,12 @@ class FrameTagMainWindow(QMainWindow):
 
     def save_project_as(self) -> bool:
         f, _ = QFileDialog.getSaveFileName(
-            self, "Save FrameTag Project", "project.dlm", "FrameTag Project (*.dlm)"
+            self, "Save FrameTag Project", "project.fts", "FrameTag Project (*.fts)"
         )
         if not f:
             return False
-        if not f.lower().endswith(".dlm"):
-            f += ".dlm"
+        if not f.lower().endswith(".fts"):
+            f += ".fts"
         try:
             p = self.project_manager.save_project(f)
             self.project_manager.clear_recoveries()
@@ -1322,7 +1322,7 @@ class FrameTagMainWindow(QMainWindow):
 
     def open_project(self) -> None:
         f, _ = QFileDialog.getOpenFileName(
-            self, "Open FrameTag Project", "", "FrameTag Project (*.dlm)"
+            self, "Open FrameTag Project", "", "FrameTag Project (*.fts)"
         )
         if f:
             self.open_project_path(f)
@@ -1506,5 +1506,3 @@ class FrameTagMainWindow(QMainWindow):
         event.accept()
 
 
-# Backward-compatibility alias
-DarkLabelMainWindow = FrameTagMainWindow

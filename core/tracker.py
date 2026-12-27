@@ -1,7 +1,7 @@
 """
 core/tracker.py
 
-OpenCV single-object visual tracking engine for DarkLabel Modern:
+OpenCV single-object visual tracking engine for FrameTag Suite:
 - Wraps CSRT and KCF tracking algorithms with version-independent API adapters.
 - Implements failure protection: detects loss of tracking lock, out-of-boundary departures,
   and radical bounding-box dimension collapse.

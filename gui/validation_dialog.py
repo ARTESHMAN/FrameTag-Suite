@@ -1,7 +1,7 @@
 """
 gui/validation_dialog.py
 
-Dataset Quality Assurance & Analytics Modal Window for DarkLabel Modern:
+Dataset Quality Assurance & Analytics Modal Window for FrameTag Suite:
 - Tab 1 (Quality Checker): Live issue auditor displaying Errors and Warnings.
   Double-clicking any issue row instantly seeks the canvas playhead to that frame and selects the track.
 - Tab 2 (Dataset Analytics): Visual KPI cards and class distribution percentage bars.

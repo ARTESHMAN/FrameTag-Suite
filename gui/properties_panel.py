@@ -1,7 +1,7 @@
 """
 gui/properties_panel.py
 
-Detailed object properties inspector for DarkLabel Modern:
+Detailed object properties inspector for FrameTag Suite:
 - Inspects identity, class assignment, bounding box geometry, and confidence.
 - Interactive state toggles: Occluded checkbox, Outside checkbox, Locked checkbox.
 - Dynamic attributes sub-form generating appropriate controls (QCheckBox, QSpinBox,

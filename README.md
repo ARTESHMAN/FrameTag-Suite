@@ -1,4 +1,4 @@
-# FrameTag-Suite v2.0
+# FrameTag-Suite v2.1
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![GUI](https://img.shields.io/badge/GUI-PySide6-green.svg)](https://pypi.org/project/PySide6/)
@@ -14,7 +14,7 @@
 
 * **Interactive Graphics Canvas:** Low-latency 2D bounding box creation with Left/Right drag-to-draw, live dimension badge & crosshair overlay, 8-directional cosmetic resize handles, boundary clamping, true RGB color rendering, and working **Onion-Skin ghosting** (`Off` / `Previous` / `Next` / `Both`).
 * **Top Pro Studio Toolbar:** One-click switching between `Draw`, `Select`, and `Pan` modes, Undo/Redo with action descriptions, Onion-Skin dropdown, Fit/1:1 zoom, Track Lanes toggle, Auto-Tag, QA Audit, and Export.
-* **Drag & Drop + Recent Projects:** Drop any video (`.mp4`, `.avi`, `.mov`, `.mkv`, `.webm`, `.m4v`), image sequence folder, or `.dlm` project file directly onto the window.
+* **Drag & Drop + Recent Projects:** Drop any video (`.mp4`, `.avi`, `.mov`, `.mkv`, `.webm`, `.m4v`), image sequence folder, or `.fts` project file directly onto the window.
 * **Cadence Hotkey Workflow:** Rapid forward box propagation (`D` for +1 frame, `F` for +20 frames), track termination (`E`), keyframe interpolation (`I`), and occlusion/outside toggles (`X` / `O`).
 * **Real Pure-NumPy ByteTrack Engine:**
   * 8-state constant-velocity Kalman filter (`[cx, cy, a, h, vx, vy, va, vh]`).
@@ -146,7 +146,7 @@ FrameTag-Suite/
 │   ├── frame_cache.py         # Memory-bounded LRU frame cache
 │   ├── history_manager.py     # Command Pattern Undo/Redo & transactions
 │   ├── interpolation.py       # Linear bbox & polygon interpolation engine
-│   ├── project_manager.py     # .dlm serialization, recent files & crash recovery
+│   ├── project_manager.py     # .fts serialization, recent files & crash recovery
 │   ├── track_manager.py       # Track lifecycle, split, merge & lock enforcement
 │   ├── tracker.py             # OpenCV visual trackers (CSRT / KCF / MIL)
 │   └── video_thread.py        # Video/sequence decoder with GOP read optimization

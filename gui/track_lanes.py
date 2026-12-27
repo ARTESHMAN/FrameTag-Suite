@@ -1,7 +1,7 @@
 """
 gui/track_lanes.py
 
-Multi-Track Lane Visualizer for DarkLabel Modern:
+Multi-Track Lane Visualizer for FrameTag Suite:
 - Renders individual horizontal temporal lanes for every registered Track ID.
 - Displays continuous activity spans [start_frame -> end_frame].
 - Visualizes keyframe ticks, interpolated spans, and OUTSIDE gaps.

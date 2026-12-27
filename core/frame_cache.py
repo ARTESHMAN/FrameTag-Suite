@@ -1,7 +1,7 @@
 """
 core/frame_cache.py
 
-LRU RAM frame cache for DarkLabel Modern:
+LRU RAM frame cache for FrameTag Suite:
 - Tracks memory consumption in megabytes (MB) based on raw frame buffer nbytes.
 - Thread-safe eviction using collections.OrderedDict and threading.RLock.
 - Configurable capacity limits with runtime adjustment via set_max_size_mb.

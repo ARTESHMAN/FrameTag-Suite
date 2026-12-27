@@ -1,7 +1,7 @@
 """
 tests/test_suite.py
 
-Comprehensive regression & unit test suite for FrameTag Suite v2.0.
+Comprehensive regression & unit test suite for FrameTag Suite v2.1.
 Covers all critical bug fixes, ByteTrack association, Undo/Redo,
 exporters/importers, video utilities, and offscreen Qt GUI smoke tests.
 """
@@ -203,7 +203,7 @@ def test_autosave_does_not_overwrite_project_path(tmp_path):
     pm.RECOVERY_DIR = str(tmp_path / "recoveries")
     os.makedirs(pm.RECOVERY_DIR, exist_ok=True)
 
-    user_file = str(tmp_path / "my_project.dlm")
+    user_file = str(tmp_path / "my_project.fts")
     hm.execute(AddAnnotationCommand(Annotation(1, 0, "person", 0, 10, 10, 50, 50)))
     pm.classes[0] = ClassCatalogEntry(0, "person", "#3b82f6")
     pm.save_project(user_file)
@@ -352,7 +352,6 @@ def test_gui_canvas_bgr_and_mainwindow_smoke(monkeypatch, tmp_path):
 
     # Isolate tests from user's real recovery snapshots
     monkeypatch.setattr(ProjectManager, "RECOVERY_DIR", str(tmp_path / "rec"))
-    monkeypatch.setattr(ProjectManager, "LEGACY_RECOVERY_DIR", str(tmp_path / "legacy_rec"))
 
     app = QApplication.instance() or QApplication([])
 

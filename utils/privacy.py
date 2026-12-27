@@ -1,7 +1,7 @@
 """
 utils/privacy.py
 
-Video Anonymization & Privacy Processing Engine for DarkLabel Modern:
+Video Anonymization & Privacy Processing Engine for FrameTag Suite:
 - Supported masking modes: GAUSSIAN_BLUR, PIXELATED_MOSAIC, SOLID_BLACKOUT.
 - Scoped anonymization: filter by specific Category IDs or Track IDs.
 - Operates non-destructively: writes to a new video container without touching source media.

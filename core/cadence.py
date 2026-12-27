@@ -1,7 +1,7 @@
 """
 core/cadence.py
 
-5-FPS Cadence, Forward-Hold, and Track Termination Controller for DarkLabel Modern.
+5-FPS Cadence, Forward-Hold, and Track Termination Controller for FrameTag Suite.
 """
 
 from __future__ import annotations

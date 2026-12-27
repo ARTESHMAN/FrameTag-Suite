@@ -1,7 +1,7 @@
 """
 utils/yolo_io.py
 
-YOLO Detection and YOLO Track Exporter & Importer for DarkLabel Modern:
+YOLO Detection and YOLO Track Exporter & Importer for FrameTag Suite:
 - Detection format: <class_id> <x_center> <y_center> <width> <height> (normalized [0.0, 1.0])
 - Track format: <class_id> <x_center> <y_center> <width> <height> <track_id>
 - Handles bidirectional conversion between unnormalized pixel coordinates and normalized YOLO space.

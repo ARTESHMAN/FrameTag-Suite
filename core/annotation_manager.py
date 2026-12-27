@@ -1,7 +1,7 @@
 """
 core/annotation_manager.py
 
-Thread-safe in-memory spatial-temporal database for DarkLabel Modern.
+Thread-safe in-memory spatial-temporal database for FrameTag Suite.
 Dual indexed:
   1. Temporal Spatial Index: frame_index -> {track_id: Annotation}
   2. Identity Track Index: track_id -> Track

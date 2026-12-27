@@ -1,7 +1,7 @@
 """
 utils/coco_io.py
 
-MS COCO Instances JSON Exporter & Importer for DarkLabel Modern:
+MS COCO Instances JSON Exporter & Importer for FrameTag Suite:
 - Schema: {images, annotations, categories}
 - Preserves bounding boxes, track IDs, scores, areas, and category mappings.
 """
@@ -69,7 +69,7 @@ def export_coco_json(
                 ann_id_counter += 1
 
     coco_payload = {
-        "info": {"description": "FrameTag Suite Export", "version": "2.0"},
+        "info": {"description": "FrameTag Suite Export", "version": "2.1"},
         "images": images,
         "annotations": annotations,
         "categories": categories

@@ -1,7 +1,7 @@
 """
 gui/timeline.py
 
-High-performance video annotation timeline for DarkLabel Modern:
+High-performance video annotation timeline for FrameTag Suite:
 - Multi-scale zooming: 1x, 2x, 4x, 8x, 16x with synchronized horizontal scrollbar.
 - Viewport-clipped rendering: only renders ticks and markers within the visible frame window,
   guaranteeing 60 FPS scrubber responsiveness even with 100,000+ frames.

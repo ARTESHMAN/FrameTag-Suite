@@ -1,7 +1,7 @@
 """
 gui/class_panel.py
 
-Category and Class Catalog Management for DarkLabel Modern:
+Category and Class Catalog Management for FrameTag Suite:
 - Defines deterministic Category IDs, names, and custom display colors.
 - Adds, renames, and re-colors classes with live canvas updates.
 - Usage tracking: Prevents accidental deletion of classes actively referenced by tracks.

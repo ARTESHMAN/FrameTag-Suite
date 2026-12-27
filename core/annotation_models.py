@@ -2,7 +2,7 @@
 core/annotation_models.py
 
 Fundamental domain models representing bounding box annotations, identity tracks,
-and shape telemetry for DarkLabel Modern.
+and shape telemetry for FrameTag Suite.
 """
 
 from __future__ import annotations

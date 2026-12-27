@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-PyInstaller build specification for FrameTag Suite v2.0 (Windows one-file EXE).
+PyInstaller build specification for FrameTag Suite v2.1 (Windows one-file EXE).
 Excludes unused Qt addons and heavy optional ML runtimes so the standalone binary
 stays fast to launch and compact for distribution.
 """

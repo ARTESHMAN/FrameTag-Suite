@@ -1,7 +1,7 @@
 """
 core/project_manager.py
 
-Project serialization, session persistence (.dlm format), recent projects list,
+Project serialization, session persistence (.fts format), recent projects list,
 and non-destructive crash recovery for FrameTag Suite.
 """
 
@@ -62,7 +62,6 @@ class ProjectManager:
 
     APP_DATA_DIR = os.path.expanduser("~/.frametag_suite")
     RECOVERY_DIR = os.path.join(APP_DATA_DIR, "recoveries")
-    LEGACY_RECOVERY_DIR = os.path.expanduser("~/.darklabel_modern/recoveries")
     RECENT_PROJECTS_FILE = os.path.join(APP_DATA_DIR, "recent_projects.json")
     MAX_RECENT = 10
 
@@ -99,7 +98,7 @@ class ProjectManager:
 
         payload = {
             "format": "FrameTag Suite Project",
-            "version": "2.0",
+            "version": "2.1",
             "saved_at": datetime.now().isoformat(),
             "video_metadata": video_meta_dict,
             "classes": classes_dict,
@@ -202,11 +201,11 @@ class ProjectManager:
 
     def _create_recovery_snapshot(self) -> None:
         timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-        rec_path = os.path.join(self.RECOVERY_DIR, f"recovery_{timestamp_str}.dlm")
+        rec_path = os.path.join(self.RECOVERY_DIR, f"recovery_{timestamp_str}.fts")
         try:
             # Never overwrite self.project_path or clear dirty flag!
             self.save_project(rec_path, update_project_path=False)
-            files = sorted(glob.glob(os.path.join(self.RECOVERY_DIR, "recovery_*.dlm")))
+            files = sorted(glob.glob(os.path.join(self.RECOVERY_DIR, "recovery_*.fts")))
             while len(files) > 5:
                 oldest = files.pop(0)
                 try:
@@ -218,10 +217,10 @@ class ProjectManager:
 
     def clear_recoveries(self) -> None:
         """Removes recovery snapshots after a clean save/close."""
-        for folder in (self.RECOVERY_DIR, self.LEGACY_RECOVERY_DIR):
+        for folder in (self.RECOVERY_DIR,):
             if not os.path.isdir(folder):
                 continue
-            for path in glob.glob(os.path.join(folder, "recovery_*.dlm")):
+            for path in glob.glob(os.path.join(folder, "recovery_*.fts")):
                 try:
                     os.remove(path)
                 except OSError:
@@ -229,9 +228,9 @@ class ProjectManager:
 
     def detect_available_recoveries(self) -> List[RecoveryEntry]:
         files: List[str] = []
-        for folder in (self.RECOVERY_DIR, self.LEGACY_RECOVERY_DIR):
+        for folder in (self.RECOVERY_DIR,):
             if os.path.isdir(folder):
-                files.extend(glob.glob(os.path.join(folder, "recovery_*.dlm")))
+                files.extend(glob.glob(os.path.join(folder, "recovery_*.fts")))
         files = sorted(set(files), key=lambda p: os.path.getmtime(p) if os.path.exists(p) else 0, reverse=True)
 
         recoveries: List[RecoveryEntry] = []

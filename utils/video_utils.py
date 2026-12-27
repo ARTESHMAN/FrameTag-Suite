@@ -1,7 +1,7 @@
 """
 utils/video_utils.py
 
-Video Processing & Preview Overlay Utilities for DarkLabel Modern:
+Video Processing & Preview Overlay Utilities for FrameTag Suite:
 - extract_subclip: Cuts a video sequence temporally between [start_frame, end_frame].
 - render_annotated_video: Renders preview/verification videos with burned-in overlays
   (bounding boxes, labels, confidence, historical trajectory trails, and timecode banners).

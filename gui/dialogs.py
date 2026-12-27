@@ -1,7 +1,7 @@
 """
 gui/dialogs.py
 
-Specialized Modal Dialogs for DarkLabel Modern:
+Specialized Modal Dialogs for FrameTag Suite:
 - IntervalPurgeDialog: Precise frame range purging scoped to Selected Track, Class, or All Objects.
 - MergeConflictDialog: Interactive resolution for temporal track collisions (Fail, Prefer Target, Prefer Source).
 - SettingsDialog: Global studio preferences (Theme, Cadence, YOLO thresholds, RAM cache, Autosave).

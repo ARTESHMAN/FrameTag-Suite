@@ -1,7 +1,7 @@
 """
 utils/statistics.py
 
-Comprehensive Annotation & Tracking Analytics Calculator for DarkLabel Modern:
+Comprehensive Annotation & Tracking Analytics Calculator for FrameTag Suite:
 - Calculates dataset density, coverage, and total frame durations.
 - Class category distributions (raw counts, frame counts, and percentages).
 - Provenance distributions (MANUAL keyframe vs. AI vs. Tracker vs. Interpolated).

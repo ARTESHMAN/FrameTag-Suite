@@ -1,7 +1,7 @@
 """
 utils/dataset_validator.py
 
-Automated Dataset Quality Assurance & Heuristic Auditor for DarkLabel Modern:
+Automated Dataset Quality Assurance & Heuristic Auditor for FrameTag Suite:
 - Detects degenerate geometry: zero-width, zero-height, zero-area, or negative boxes.
 - Detects spatial bounds violations: boxes extending outside image resolution.
 - Detects temporal velocity anomalies: sudden impossible jumps / teleportation between adjacent frames.

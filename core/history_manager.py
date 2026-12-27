@@ -1,7 +1,7 @@
 """
 core/history_manager.py
 
-Action-based Command Pattern Undo/Redo engine for DarkLabel Modern.
+Action-based Command Pattern Undo/Redo engine for FrameTag Suite.
 Stores lightweight delta state transitions rather than heavy full-video project snapshots,
 keeping memory footprints minimal even on large datasets with tens of thousands of frames.
 """
@@ -156,7 +156,7 @@ class BatchAddAnnotationCommand(Command):
 
 
 class DeleteTailCommand(Command):
-    """DarkLabel track termination: deletes annotations from frame N+1 to end."""
+    """Track termination: deletes annotations from frame N+1 to end."""
 
     def __init__(self, track_id: int, from_frame: int, description: str = ""):
         super().__init__(description or f"Terminate #{track_id} after frame {from_frame}")

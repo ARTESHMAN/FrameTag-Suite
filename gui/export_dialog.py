@@ -1,7 +1,7 @@
 """
 gui/export_dialog.py
 
-Integrated Export Studio Modal for DarkLabel Modern:
+Integrated Export Studio Modal for FrameTag Suite:
 - Unified export interface managing:
     * YOLO Detection (*.txt) & YOLO Track (*.txt)
     * MOT Challenge (gt.txt)

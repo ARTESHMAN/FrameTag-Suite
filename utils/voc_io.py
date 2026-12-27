@@ -1,7 +1,7 @@
 """
 utils/voc_io.py
 
-Pascal VOC XML Exporter & Importer for DarkLabel Modern:
+Pascal VOC XML Exporter & Importer for FrameTag Suite:
 - Generates standard Pascal VOC XML annotation trees per frame/image.
 """
 
